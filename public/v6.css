@@ -1837,3 +1837,13 @@ body.board-dragging .empty-col small { display: block; }
 .calendar-month-stats { gap: 0; }
 .calendar-month-stats div { padding: 4px 8px; border-radius: 0; border-left: 1px solid var(--v6-line-soft); background: transparent; }
 .calendar-month-stats div:first-child { border-left: 0; }
+
+/* final polish: page-title scale, calendar selection, topbar action icon, long labels */
+.skills-page-head h1 { font-size: 28px; }
+#btn-topbar-new { gap: 6px; }
+#btn-topbar-new svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.skills-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-head-title, #view-project-detail .project-detail-title-row h1 { overflow-wrap: anywhere; }
+.full-day.selected { background: var(--v6-blue-soft); outline: 1px solid var(--v6-blue); outline-offset: -1px; }
+.full-day.selected .day-number { color: var(--v6-blue-ink); background: var(--v6-blue); }
+.full-day.today:not(.selected) .day-number { color: var(--v6-blue-ink); background: var(--v6-blue); }

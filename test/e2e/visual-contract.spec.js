@@ -521,3 +521,32 @@ test('settings keeps its done action in view at a short desktop height', async (
   const box = await footer.boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(900);
 });
+
+test('primary page titles share the 28px scale', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  expect(await page.locator('.welcome-row h1').evaluate((el) => getComputedStyle(el).fontSize)).toBe('28px');
+  for (const [view, selector] of [['board', '#view-board h1'], ['calendar', '#view-calendar h1'], ['skills', '#view-skills h1']]) {
+    await page.locator(`.top-nav [data-view="${view}"]`).click();
+    await page.waitForTimeout(view === 'skills' ? 700 : 250);
+    expect(await page.locator(selector).evaluate((el) => getComputedStyle(el).fontSize)).toBe('28px');
+  }
+});
+
+test('calendar selected day uses a light outline and the standalone assistant is not stuck loading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('.top-nav [data-view="calendar"]').click();
+  await page.waitForTimeout(300);
+  const selected = await page.locator('.full-day.selected').evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { width: style.outlineWidth, color: style.backgroundColor };
+  });
+  expect(selected.width).toBe('1px');
+  expect(selected.color).not.toBe('rgba(0, 0, 0, 0)');
+
+  await page.locator('[data-view-jump="assistant"]:visible').first().click();
+  await page.waitForTimeout(250);
+  await expect(page.locator('#chat-model')).toBeDisabled();
+  await expect(page.locator('#chat-model option').first()).toHaveText('请从 DSH 打开');
+});

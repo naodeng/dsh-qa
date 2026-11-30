@@ -1293,7 +1293,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function populateDshModelSelect(models) {
     const select = $('#chat-model');
-    if (!models) { select.innerHTML = '<option>正在读取 DSH 模型…</option>'; select.disabled = true; return; }
+    if (!models) { select.innerHTML = `<option>${state.dshEmbedded ? localizedText('正在读取 DSH 模型…', 'Loading DSH models…') : localizedText('请从 DSH 打开', 'Open from DSH')}</option>`; select.disabled = true; return; }
     const currentValue = dshModelValue(models.current.provider, models.current.model);
     let hasCurrent = false;
     select.innerHTML = models.groups.map((group) => `<optgroup label="${esc(group.name || group.id)}">${(group.models || []).map((model) => {
