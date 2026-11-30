@@ -530,6 +530,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     } finally {
       state.skillLoading = false;
       renderSkills();
+      refreshStageSkills();
     }
   }
   async function installSkill(name) {
@@ -3222,20 +3223,74 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       ? t('traceability.caseStatus.unknown')
       : t(`traceability.caseStatus.${status}`);
   }
-  const STAGE_SKILL_HINTS = {
+  const STAGE_SKILL_MATCHERS = {
+    // Design-stage matching is a ranking rule over the real catalog, not a fixture list.
     design: [
-      { name: 'requirement-to-test', title: '需求转测试设计', titleEn: 'Requirement to test', tip: '把需求、风险与验收标准转成可执行用例。', tipEn: 'Turn requirements, risks, and acceptance criteria into executable cases.' },
-      { name: 'discover-testing', title: '测试技能路由', titleEn: 'Discover testing', tip: '先判断该用哪个测试技能，再开始设计。', tipEn: 'Choose the right test skill before starting the design.' },
-      { name: 'ux-quality-perspective', title: 'UX 质量视角', titleEn: 'UX quality', tip: '从体验视角检查信息架构、交互与一致性。', tipEn: 'Review information architecture, interaction, and consistency.' },
+      [/test.?case|用例/i, 4],
+      [/requirement|需求/i, 3],
+      [/review|评审/i, 2],
+      [/ux|体验|accessibility|无障碍/i, 1],
     ],
   };
+  function recommendedStageSkills(status) {
+    const catalog = state.skillCatalog?.skills || [];
+    if (!catalog.length) return [];
+    const matchers = STAGE_SKILL_MATCHERS[status] || [];
+    const scored = catalog.map((skill) => {
+      const text = `${skill.name} ${skill.title || ''} ${skill.description || ''}`;
+      let score = matchers.reduce((sum, [pattern, weight]) => sum + (pattern.test(text) ? weight : 0), 0);
+      if (skill.categoryId === 'type') score += 1;
+      if (skill.installed) score += 1;
+      return { skill, score };
+    }).filter((item) => item.score > 0);
+    scored.sort((a, b) => b.score - a.score || a.skill.title.localeCompare(b.skill.title, currentLang() === 'en' ? 'en' : 'zh'));
+    const picks = scored.slice(0, 3).map((item) => item.skill);
+    if (picks.length < 3) {
+      const rest = catalog.filter((skill) => !picks.includes(skill) && skill.categoryId === 'type');
+      picks.push(...rest.slice(0, 3 - picks.length));
+    }
+    return picks;
+  }
+  function stageSkillAction(skill) {
+    if (skill.installed) return `<button class="btn sm" type="button" data-insert-skill="${esc(skill.name)}">${esc(localizedText('插入对话', 'Insert in chat'))}</button>`;
+    if (skill.availableInRepository === true) return `<button class="btn sm" type="button" data-install-stage-skill="${esc(skill.name)}">${esc(localizedText('安装', 'Install'))}</button>`;
+    return `<a class="btn sm" href="${esc(skill.siteUrl || '#')}" target="_blank" rel="noreferrer">${esc(localizedText('查看详情', 'View details'))}</a>`;
+  }
   function renderStageSkills(p) {
-    const hints = STAGE_SKILL_HINTS[p?.status];
-    if (!hints) return '';
-    return `<section class="stage-skills" aria-label="${esc(localizedText('本阶段推荐技能', 'Recommended skills for this stage'))}">
-      <div class="stage-skills-head"><div><b>${esc(`${projectStageLabel(p.status)} · ${localizedText('推荐技能', 'Recommended skills')}`)}</b><span>${esc(localizedText('在用例设计阶段，先用这 3 个 DSH 技能建立覆盖与风险视角。', 'Use these three DSH skills while designing cases to cover risk and experience.'))}</span></div><button class="text-btn" type="button" data-manage-skills>${esc(localizedText('管理 Skills', 'Manage skills'))}</button></div>
-      <div class="stage-skills-grid">${hints.map((hint) => `<article class="stage-skill"><div><b data-user-content>${esc(currentLang() === 'en' ? hint.titleEn : hint.title)}</b><code>/${esc(hint.name)}</code><p>${esc(currentLang() === 'en' ? hint.tipEn : hint.tip)}</p></div><button class="btn sm" type="button" data-insert-skill="${esc(hint.name)}">${esc(localizedText('插入对话', 'Insert in chat'))}</button></article>`).join('')}</div>
+    if (!STAGE_SKILL_MATCHERS[p?.status]) return '';
+    const skills = recommendedStageSkills(p.status);
+    const loading = state.skillLoading || (!skills.length && !state.skillCatalog.catalogUnavailable && !state.skillCatalogRequested);
+    if (!state.skillLoading && !skills.length && !state.skillCatalogRequested) {
+      state.skillCatalogRequested = true;
+      loadSkillCatalog();
+    }
+    const body = loading
+      ? `<p class="stage-skills-note">${esc(localizedText('正在读取实际技能目录…', 'Reading the real skill catalog…'))}</p>`
+      : skills.length
+        ? `<div class="stage-skills-grid">${skills.map((skill) => `<article class="stage-skill"><div><b>${esc(skill.title || skill.name)}</b><code>/${esc(skill.name)}</code><p>${esc(skill.description || '')}</p></div>${stageSkillAction(skill)}</article>`).join('')}</div>`
+        : `<p class="stage-skills-note">${esc(localizedText('技能目录暂不可用；可打开 Skills 目录重试或浏览。', 'The skill catalog is unavailable. Open the Skills catalog to retry or browse.'))}</p>`;
+    return `<section class="stage-skills" data-stage-skills aria-label="${esc(localizedText('本阶段推荐技能', 'Recommended skills for this stage'))}">
+      <div class="stage-skills-head"><div><b>${esc(`${projectStageLabel(p.status)} · ${localizedText('推荐技能', 'Recommended skills')}`)}</b><span>${esc(localizedText('从实际技能目录中匹配当前阶段最相关的 3 个 DSH 技能。', 'The three most relevant DSH skills for this stage, matched from the real catalog.'))}</span></div><button class="text-btn" type="button" data-manage-skills>${esc(localizedText('管理 Skills', 'Manage skills'))}</button></div>
+      ${body}
     </section>`;
+  }
+  function bindStageSkillActions(scope, p) {
+    $$('[data-insert-skill]', scope).forEach((button) => button.addEventListener('click', () => insertStageSkill(p.id, button.dataset.insertSkill)));
+    $$('[data-install-stage-skill]', scope).forEach((button) => button.addEventListener('click', async () => {
+      await installSkill(button.dataset.installStageSkill);
+      refreshStageSkills();
+    }));
+    $('[data-manage-skills]', scope)?.addEventListener('click', () => switchView('skills'));
+  }
+  function refreshStageSkills() {
+    const current = $('[data-stage-skills]');
+    if (!current || !state.detailProject) return;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = renderStageSkills(state.detailProject);
+    const next = wrapper.firstElementChild;
+    if (!next) return;
+    current.replaceWith(next);
+    bindStageSkillActions(next, state.detailProject);
   }
   async function insertStageSkill(projectId, name) {
     await openProject(projectId);
@@ -3275,8 +3330,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       renderTraceabilityMatrix(body, p);
     });
     bindTraceabilityControls(body);
-    $$('[data-insert-skill]', body).forEach((button) => button.addEventListener('click', () => insertStageSkill(p.id, button.dataset.insertSkill)));
-    $('[data-manage-skills]', body)?.addEventListener('click', () => switchView('skills'));
+    bindStageSkillActions(body, p);
     renderTraceabilityMatrix(body, p);
     renderUnlinkedTestcases(body, p);
   }

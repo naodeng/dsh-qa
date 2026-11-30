@@ -1551,8 +1551,13 @@ test('用例设计阶段在需求与用例顶部推荐三个技能', async ({ pa
   await page.locator('[data-detail-tab="traceability"]').click();
   const stageSkills = page.locator('.stage-skills');
   await expect(stageSkills).toContainText('用例设计 · 推荐技能');
-  await expect(stageSkills.locator('.stage-skill')).toHaveCount(3);
-  await expect(stageSkills).toContainText('requirement-to-test');
+  await expect(stageSkills.locator('.stage-skill')).toHaveCount(3, { timeout: 15000 });
+  const catalog = await (await request.get('/api/skills?lang=zh')).json();
+  const catalogNames = new Set((catalog.skills || []).map((skill) => skill.name));
+  const codes = (await stageSkills.locator('code').allTextContents()).map((code) => code.replace(/^\//, ''));
+  expect(codes).toHaveLength(3);
+  for (const code of codes) expect(catalogNames.has(code), `${code} must come from the real catalog`).toBe(true);
+  expect(codes).not.toContain('requirement-to-test');
   await stageSkills.getByRole('button', { name: '管理 Skills' }).click();
   await expect(page.locator('#view-skills')).toBeVisible();
 });

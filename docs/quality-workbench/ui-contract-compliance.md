@@ -148,6 +148,8 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 | P1 | 项目详情 | section tabs were buttons without tab semantics or arrow navigation; 6 overview fields had visible but unassociated labels | tablist/tab/tabpanel + arrow keys; labels bound with `for`; skip link added |
 | P2 | DSH workspace | send/stop states were visual only | disabled/busy states retained, names and live region added |
 | P2 | all | no keyboard bypass of the top bar | skip link + focusable main landmark |
+| P1 | 项目详情 | design-stage recommendations were hardcoded names/descriptions, including a skill absent from the catalog | recommendations rank the real catalog, use its titles/descriptions/install state, and fall back to real type skills |
+| P2 | Skills / project search | search inputs had only placeholders, so their accessible name was empty | `aria-label` bound to existing i18n search copy |
 | — | 项目详情 | AI suggestions vs human approval are already separated in the dashboard; gate approval carries approver/time/note | verified, no change |
 
 ### Explicitly not inferred
@@ -160,6 +162,7 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 - composer ignores composing Enter and does not prevent the IME default.
 - transcript exposes `role=log`, `aria-live=polite`; composer has an accessible name; stop is named.
 - skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
+- Stage recommendation test now resolves the API catalog and asserts every recommended code exists there; the previously asserted `requirement-to-test` fixture name is gone.
 - Full run after these changes: **318 unit + 167 Playwright** (see results below).
 
 ### Residual risk
