@@ -1782,7 +1782,7 @@ html[data-theme="dark"] .brand-mark { background: transparent; }
 .pi-risk:hover { background: var(--v6-page); border-color: var(--v6-line-soft); }
 
 /* Calendar: one grouped date cluster instead of three floating controls. */
-@media (min-width: 721px) {
+@media (min-width: 961px) {
   .calendar-date-controls {
     gap: 0; height: 32px; padding: 0 4px; border: 0; border-radius: 8px;
     background: var(--v6-panel); box-shadow: inset 0 0 0 1px var(--v6-line);
@@ -1812,7 +1812,11 @@ body.board-dragging .empty-col small { display: block; }
 @media (pointer: coarse) {
   .top-actions .btn, #btn-mobile-search, #btn-settings,
   #btn-case-detail, #btn-case-workspace, .composer-icon, .send-btn { min-width: 40px; min-height: 40px; }
-  .mobile-nav-item { min-height: 40px; }
+  .btn, .btn.sm, .text-btn, .icon-btn, .tab, .mobile-nav-item, .top-nav .nav-item,
+  .triage-filter button, .board-filter-bar button, .skills-filters button,
+  .calendar-view-switch button, .month-nav button { min-height: 40px; }
+  .calendar-date-controls { height: auto; min-height: 40px; }
+  .calendar-date-controls select, .calendar-date-controls input { height: 40px; }
 }
 
 /* Dashboard summary row sits between triage and projects. */
