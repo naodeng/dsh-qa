@@ -189,7 +189,7 @@ Use the existing inline SVG family at 18px with a 1.8px stroke. Icons are recogn
 
 ### Content Density & Long Text
 
-Prefer usable information density over decorative whitespace. Long project names, model names, skill identifiers, file paths, requirement titles, and activity descriptions must not expand the host container or hide critical controls. Use wrapping, ellipsis with a title, line clamping, and local overflow. Critical business content remains reachable in a detail view or tooltip. Functional text never drops below 12px to solve a space problem; the only documented 11px exceptions are month-grid weekdays, compact calendar pills, and the decorative logo letters. On phones, page titles stay 28px and the project entity title steps to 22px to keep the first viewport usable.
+Prefer usable information density over decorative whitespace. Long project names, model names, skill identifiers, file paths, requirement titles, and activity descriptions must not expand the host container or hide critical controls. Use wrapping, ellipsis with a title, line clamping, and local overflow. Critical business content remains reachable in a detail view or tooltip. Functional text never drops below 12px to solve a space problem; the only documented 11px exceptions are month-grid weekdays and compact calendar pills. On phones, page titles stay 28px and the project entity title steps to 22px to keep the first viewport usable.
 
 ### Scroll Ownership
 
@@ -227,6 +227,8 @@ The assistant composer sends on Enter only when the input method is not composin
 Stage recommendations are ranked from the actual Skill catalog; their titles, descriptions and install state come from that data, never from fixture names. The workspace header does not repeat the DSH test-mode label; the runtime status bar is the single source for connection, mode, model, skills and commands. Project detail section tabs expose tablist/tab/tabpanel semantics, keep the active tab in the tab order, and move with Left/Right arrows. A skip link reaches the main work area. Icon-only controls have accessible names; form labels are programmatically associated with their fields; inline validation and recovery messages are announced.
 
 Switching the dashboard chat context announces the selected project. The assistant never presents a DSH suggestion as an approved result; approvals stay in the gate decision surface with approver, timestamp and note.
+
+The shell brand mark uses the existing project logo asset (the vector mark behind `qa-workbench-favicon.svg`), not a text placeholder; the wordmark beside it carries the product name and version.
 
 ## Revision Notes
 

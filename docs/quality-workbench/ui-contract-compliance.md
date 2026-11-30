@@ -75,7 +75,7 @@ Not applicable in this repository: native iOS/Android surfaces, marketing pages,
 | Command | Result |
 |---|---|
 | `npm run test:unit` | 318 passed |
-| `npm run test:e2e` | 169 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, command palette, and chat-header layout) |
+| `npm run test:e2e` | 170 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, command palette, chat-header layout, and logo asset) |
 | `git diff --check` | pass |
 | Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
 | Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
@@ -169,7 +169,7 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 - skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
 - Stage recommendation test now resolves the API catalog and asserts every recommended code exists there; the previously asserted `requirement-to-test` fixture name is gone.
 - The previous 44px phone model-select assertion encoded the wrap defect; it now asserts 32px for the model selector and both project actions, so the toolbar cannot regress to two rows.
-- Full run after these changes: **318 unit + 169 Playwright** (see results below).
+- Full run after these changes: **318 unit + 170 Playwright** (see results below).
 
 ### Residual risk
 

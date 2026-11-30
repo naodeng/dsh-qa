@@ -132,9 +132,6 @@ test('the topbar search is a compact command-palette icon at every width', async
   await expect(page.locator('#cmd-input')).toBeFocused();
 });
 
-const ICON_EXCEPTIONS = new Set(['brand-qa']);
-const TEXT_EXCEPTIONS = new Set(['weekday', 'brand-qa']);
-
 async function auditVisualTokens(page) {
   return page.evaluate(() => {
     const visible = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
@@ -145,7 +142,7 @@ async function auditVisualTokens(page) {
       const el = walker.currentNode.parentElement;
       if (!text || !visible(el) || el.closest('[aria-hidden="true"]')) continue;
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      const exempt = el.closest('.full-calendar .weekday, .day-event, .brand-qa');
+      const exempt = el.closest('.full-calendar .weekday, .day-event');
       if (fs < 12 && !exempt) textSmall.push({ fs, cls: el.className || el.tagName, text: text.slice(0, 12) });
     }
     const icons = [...document.querySelectorAll('svg')].filter(visible).map((el) => {
@@ -434,4 +431,17 @@ test('chat header prioritises the project name without crowding its actions', as
   });
   expect(new Set(phone.ys).size).toBe(1);
   expect(new Set(phone.heights)).toEqual(new Set([32]));
+});
+
+test('brand mark renders the existing project logo asset', async ({ page }) => {
+  await page.goto('/');
+  const logo = page.locator('.brand-mark img');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('src', /qa-workbench-favicon\.svg/);
+  const natural = await logo.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }));
+  expect(natural.w).toBeGreaterThan(0);
+  expect(natural.h).toBeGreaterThan(0);
+  const box = await page.locator('.brand-mark').boundingBox();
+  expect(box.width).toBe(28);
+  expect(box.height).toBe(28);
 });
