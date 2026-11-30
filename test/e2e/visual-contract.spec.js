@@ -398,3 +398,38 @@ test('command palette exposes combobox/listbox semantics and arrow selection', a
   await expect(page.locator('#cmd-option-1')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
 });
+
+test('chat header prioritises the project name without crowding its actions', async ({ page, request }) => {
+  const created = await request.post('/api/projects', { data: { title: `超长项目名称-电商中台订单服务与支付回调退款库存对账-${Date.now()}`, createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('#topbar [data-view="assistant"]').click();
+  await page.locator('.case-item').filter({ hasText: '超长项目名称' }).first().click();
+  await page.waitForTimeout(500);
+  const desktop = await page.evaluate(() => {
+    const title = document.querySelector('#chat-head-title');
+    const actions = document.querySelector('.chat-head-actions');
+    const buttons = ['#btn-case-detail', '#btn-case-workspace'].map((selector) => Math.round(document.querySelector(selector).getBoundingClientRect().height));
+    return {
+      truncated: title.scrollWidth > title.clientWidth + 2,
+      actionsTop: actions.getBoundingClientRect().top,
+      titleBottom: title.getBoundingClientRect().bottom,
+      model: Math.round(document.querySelector('.model-switch').getBoundingClientRect().height),
+      buttons,
+    };
+  });
+  expect(desktop.truncated).toBe(false);
+  expect(desktop.actionsTop).toBeGreaterThan(desktop.titleBottom);
+  expect(desktop.model).toBe(32);
+  expect(new Set(desktop.buttons)).toEqual(new Set([32]));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  const phone = await page.evaluate(() => {
+    const ys = [...document.querySelectorAll('.model-switch, #btn-case-detail, #btn-case-workspace')].map((el) => Math.round(el.getBoundingClientRect().y));
+    return { ys, heights: [...document.querySelectorAll('.model-switch, #btn-case-detail, #btn-case-workspace')].map((el) => Math.round(el.getBoundingClientRect().height)) };
+  });
+  expect(new Set(phone.ys).size).toBe(1);
+  expect(new Set(phone.heights)).toEqual(new Set([32]));
+});

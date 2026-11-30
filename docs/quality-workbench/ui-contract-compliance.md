@@ -75,7 +75,7 @@ Not applicable in this repository: native iOS/Android surfaces, marketing pages,
 | Command | Result |
 |---|---|
 | `npm run test:unit` | 318 passed |
-| `npm run test:e2e` | 168 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, and command-palette semantics) |
+| `npm run test:e2e` | 169 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, command palette, and chat-header layout) |
 | `git diff --check` | pass |
 | Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
 | Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
@@ -153,6 +153,8 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 | P2 | Skills / project search | search inputs had only placeholders, so their accessible name was empty | `aria-label` bound to existing i18n search copy |
 | P2 | Command palette | arrow keys changed selection but the field did not expose combobox/listbox semantics | `role=combobox`/`listbox`/`option`, `aria-activedescendant`, `aria-selected` |
 | P2 | DSH chat head at 390px | the second project action wrapped onto its own row and the model box was 44px while actions were 32px | project actions become named 32px icon buttons; model selector is 32px with full model name in its title |
+| P1 | DSH workspace header | the project name was ellipsized while the model selector and two actions consumed the row; at 1440 with both side panels open the title lost its context | the header is a pane container: title/meta keep a full row, actions wrap below, and the model keeps 260px; mobile actions stay on the title row |
+| P2 | Project sidebar selected row | the active item used an elevated card shadow and a 9px radius, unlike the quiet list surface | active state is a subtle tint with a one-pixel inset edge with an 8px radius; no elevation |
 | — | 项目详情 | AI suggestions vs human approval are already separated in the dashboard; gate approval carries approver/time/note | verified, no change |
 
 ### Explicitly not inferred
@@ -167,7 +169,7 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 - skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
 - Stage recommendation test now resolves the API catalog and asserts every recommended code exists there; the previously asserted `requirement-to-test` fixture name is gone.
 - The previous 44px phone model-select assertion encoded the wrap defect; it now asserts 32px for the model selector and both project actions, so the toolbar cannot regress to two rows.
-- Full run after these changes: **318 unit + 168 Playwright** (see results below).
+- Full run after these changes: **318 unit + 169 Playwright** (see results below).
 
 ### Residual risk
 
