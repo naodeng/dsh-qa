@@ -1008,8 +1008,10 @@ body.dsh-standalone #view-assistant .model-reminder { color: var(--v6-muted); ba
 .month-nav.large button { min-width: 34px; min-height: 34px; }
 
 /* --- skills --- */
-.skills-toolbar { position: sticky; top: 0; z-index: 6; }
-.skills-filter-row { position: sticky; top: 78px; z-index: 5; background: var(--v6-page); }
+.skills-sticky { position: sticky; top: -24px; z-index: 6; margin-top: 16px; padding-bottom: 16px; background: var(--v6-page); }
+@media (max-width: 960px) { .skills-sticky { top: -16px; } }
+.skills-sticky .skills-toolbar { position: static; margin: 0; }
+.skills-sticky .skills-filter-row { position: static; margin: 12px 0 0; background: transparent; }
 .skill-unavailable { display: inline-flex; align-items: center; min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--v6-faint); background: var(--v6-page); font-size: 11px; }
 .skills-filters button { height: 32px; }
 .skills-pagination .btn { min-height: 32px; }

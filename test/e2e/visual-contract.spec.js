@@ -494,3 +494,20 @@ test('embedded dashboard rail keeps only project, model and stage (browser simul
   expect(layout.labels).toEqual(expect.arrayContaining(['全屏对话', '新对话']));
   expect(layout.overflow).toBeLessThanOrEqual(1498);
 });
+
+test('skills toolbar sticks as one opaque block while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 500 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'QA Skills', exact: true }).first().click();
+  await expect(page.locator('.skill-card').first()).toBeVisible();
+  await page.locator('#view-skills .skills-page').evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const sticky = await page.evaluate(() => {
+    const wrapper = document.querySelector('.skills-sticky').getBoundingClientRect();
+    const filters = document.querySelector('.skills-filter-row').getBoundingClientRect();
+    const style = getComputedStyle(document.querySelector('.skills-sticky'));
+    return { top: wrapper.top, bottom: wrapper.bottom, filtersBottom: filters.bottom, bg: style.backgroundColor };
+  });
+  expect(sticky.top).toBeLessThanOrEqual(60);
+  expect(sticky.bottom).toBeGreaterThan(sticky.filtersBottom);
+  expect(sticky.bg).not.toBe('rgba(0, 0, 0, 0)');
+});
