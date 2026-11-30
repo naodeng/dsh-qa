@@ -52,7 +52,7 @@ test('v6 1024 desktop keeps the two-column dashboard and readable board cards', 
     const col = document.querySelector('#board .col');
     return { cardTitle: getComputedStyle(card.querySelector('.card-title')).fontSize, cursor: getComputedStyle(card).cursor, colWidth: col.getBoundingClientRect().width, cardWidth: card.getBoundingClientRect().width, emptyHint: document.querySelector('.empty-col small')?.textContent };
   });
-  expect(board.cardTitle).toBe('13px');
+  expect(board.cardTitle).toBe('14px');
   expect(board.cursor).toBe('grab');
   expect(board.colWidth).toBeGreaterThanOrEqual(209);
   expect(board.cardWidth).toBeLessThanOrEqual(board.colWidth - 10);
@@ -84,7 +84,7 @@ test('v6 assistant typography and touch targets stay aligned', async ({ page }) 
     input: getComputedStyle(document.querySelector('#chat-input')).fontSize,
   }));
   expect(desktop.title).toBe('20px');
-  expect(desktop.mode).toBe('11px');
+  expect(desktop.mode).toBe('12px');
   expect(desktop.modelHeight).toBe(32);
   expect(desktop.input).toBe('12.5px');
 
@@ -127,4 +127,254 @@ test('the topbar search is a compact command-palette icon at every width', async
   await page.locator('#btn-mobile-search').click();
   await expect(page.locator('#cmd-palette')).toBeVisible();
   await expect(page.locator('#cmd-input')).toBeFocused();
+});
+
+const ICON_EXCEPTIONS = new Set(['brand-qa']);
+const TEXT_EXCEPTIONS = new Set(['weekday', 'brand-qa']);
+
+async function auditVisualTokens(page) {
+  return page.evaluate(() => {
+    const visible = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+    const textSmall = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent.trim();
+      const el = walker.currentNode.parentElement;
+      if (!text || !visible(el) || el.closest('[aria-hidden="true"]')) continue;
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      const exempt = el.closest('.full-calendar .weekday, .day-event, .brand-qa');
+      if (fs < 12 && !exempt) textSmall.push({ fs, cls: el.className || el.tagName, text: text.slice(0, 12) });
+    }
+    const icons = [...document.querySelectorAll('svg')].filter(visible).map((el) => {
+      const box = el.getBoundingClientRect();
+      return { w: Math.round(box.width), h: Math.round(box.height), stroke: getComputedStyle(el).strokeWidth };
+    }).filter((icon) => icon.w !== 18 || icon.h !== 18 || icon.stroke !== '1.8px');
+    const radii = [...document.querySelectorAll('.btn, .icon-btn, .attention-item, .overview-metric, input:not([type=checkbox]), select, .top-nav, .panel')]
+      .filter(visible).map((el) => ({ cls: el.className || el.tagName, r: getComputedStyle(el).borderRadius }));
+    return { textSmall, icons, radii };
+  });
+}
+
+async function seedContractProject(request) {
+  const created = await request.post('/api/projects', { data: { title: `布局契约-${Date.now()}-${Math.random()}`, createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  return (await created.json()).project;
+}
+
+function radiusAllowed(radius) {
+  return ['6px', '8px', '12px', '999px', '0px', '4px'].includes(radius);
+}
+
+test('visual tokens keep 18px icons, 12px functional text and shared radii', async ({ page, request }) => {
+  await seedContractProject(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const states = [];
+  states.push(await auditVisualTokens(page));
+  for (const label of ['项目看板', '日历排期', 'QA Skills']) {
+    await page.getByRole('button', { name: label, exact: true }).first().click();
+    await page.waitForTimeout(label === 'QA Skills' ? 1200 : 250);
+    states.push(await auditVisualTokens(page));
+  }
+  await page.locator('[data-view-jump="assistant"]:visible').first().click();
+  await page.waitForTimeout(250);
+  states.push(await auditVisualTokens(page));
+  await page.locator('[data-view="dashboard"]:visible, [data-view-jump="dashboard"]:visible').first().click();
+  await page.waitForTimeout(250);
+  await page.locator('#dashboard-cases .case-overview-row').first().click();
+  await page.waitForTimeout(800);
+  states.push(await auditVisualTokens(page));
+
+  for (const state of states) {
+    expect(state.textSmall, JSON.stringify(state.textSmall)).toEqual([]);
+    expect(state.icons, JSON.stringify(state.icons)).toEqual([]);
+    for (const item of state.radii) expect(radiusAllowed(item.r), `${item.cls} radius ${item.r}`).toBe(true);
+  }
+});
+
+test('control heights and page insets are consistent per role', async ({ page, request }) => {
+  await seedContractProject(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const topbar = await page.evaluate(() => {
+    const h = (sel) => getComputedStyle(document.querySelector(sel)).height;
+    return { nav: h('.top-nav .nav-item'), action: h('#btn-topbar-new'), search: h('#btn-mobile-search'), settings: h('#btn-settings') };
+  });
+  expect(topbar.nav).toBe('30px');
+  expect(topbar.action).toBe('32px');
+  expect(topbar.search).toBe('32px');
+  expect(topbar.settings).toBe('32px');
+
+  await page.getByRole('button', { name: '日历排期', exact: true }).first().click();
+  const calendar = await page.evaluate(() => [...document.querySelectorAll('.calendar-toolbar button, .calendar-toolbar select, .calendar-toolbar input')]
+    .filter((el) => el.offsetParent !== null).map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(new Set(calendar)).toEqual(new Set([32]));
+
+  const inset = async (width) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    return page.locator('.welcome-row').evaluate((el) => Math.round(el.getBoundingClientRect().x));
+  };
+  expect(await inset(1440)).toBe(24);
+  expect(await inset(1024)).toBe(24);
+  expect(await inset(720)).toBe(16);
+  expect(await inset(390)).toBe(16);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('#dashboard-cases .case-overview-row').first().click();
+  await page.waitForTimeout(800);
+  await page.locator('#project-overview-extra summary').click();
+  const detail = await page.evaluate(() => ({
+    action: Math.round(document.querySelector('#btn-project-detail-chat-top').getBoundingClientRect().height),
+    input: Math.round(document.querySelector('#ov-title').getBoundingClientRect().height),
+    inputRadius: getComputedStyle(document.querySelector('#ov-title')).borderRadius,
+    tabHeight: Math.round(document.querySelector('#project-detail-tabs .tab').getBoundingClientRect().height),
+  }));
+  expect(detail.action).toBe(32);
+  expect(detail.input).toBe(36);
+  expect(detail.inputRadius).toBe('8px');
+  expect(detail.tabHeight).toBeGreaterThanOrEqual(36);
+});
+
+test('host widths and themes do not overflow; calendar month stays reachable', async ({ page }) => {
+  for (const width of [720, 800, 960, 1024, 1180, 1280, 1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    for (const view of ['dashboard', 'board', 'calendar']) {
+      if (view !== 'dashboard') {
+        if (await page.locator(`#topbar .nav-item[data-view="${view}"]`).isVisible().catch(() => false)) await page.locator(`#topbar .nav-item[data-view="${view}"]`).click();
+        else await page.locator(`#mobile-nav [data-view-jump="${view}"]`).click();
+        await page.waitForTimeout(250);
+      }
+      const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+      expect(overflow, `${view} at ${width}`).toBeLessThanOrEqual(width);
+    }
+    const month = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#view-calendar .full-day')];
+      const pageArea = document.querySelector('#view-calendar .calendar-page');
+      const last = cells.at(-1);
+      return { cells: cells.length, reachable: !pageArea || !last || last.getBoundingClientRect().bottom <= pageArea.scrollHeight + pageArea.getBoundingClientRect().top };
+    });
+    expect(month.cells).toBe(42);
+    expect(month.reachable, `calendar at ${width}`).toBe(true);
+  }
+
+  // Dark theme keeps the same structure and page insets.
+  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  await page.locator('#st-theme-dark').click();
+  await page.locator('#st-close').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const dark = await page.evaluate(() => ({
+    overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    inset: Math.round(document.querySelector('.welcome-row').getBoundingClientRect().x),
+  }));
+  expect(dark.overflow).toBeLessThanOrEqual(1180);
+  expect(dark.inset).toBe(24);
+});
+
+test('risk inspector honours the 1280 breakpoint', async ({ page, request }) => {
+  await seedContractProject(request);
+  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.goto('/');
+  await page.locator('#dashboard-cases .case-overview-row').first().click();
+  await page.waitForTimeout(700);
+  expect(await page.locator('#project-inspector').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(300);
+  expect(await page.locator('#project-inspector').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
+});
+
+test('long project content stays inside the host container', async ({ page, request }) => {
+  const longTitle = `超长项目名称-${'电商中台订单服务与支付回调退款库存扣减对账'.repeat(2)}-${'Order Service Payment Callback Refund Inventory Reconciliation '.repeat(1)}-${Date.now()}`;
+  const created = await request.post('/api/projects', { data: { title: longTitle, createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  const { project } = await created.json();
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '项目看板', exact: true }).click();
+  const card = page.locator('.card').filter({ hasText: longTitle.slice(0, 20) }).first();
+  await expect(card).toBeVisible();
+  const boardLayout = await page.evaluate(() => ({ overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), width: innerWidth }));
+  expect(boardLayout.overflow).toBeLessThanOrEqual(boardLayout.width);
+  await card.click();
+  await page.waitForTimeout(800);
+  const detail = await page.evaluate(() => {
+    const head = document.querySelector('.project-detail-head').getBoundingClientRect();
+    const title = document.querySelector('#project-detail-project-title').getBoundingClientRect();
+    return {
+      overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+      titleInside: title.right <= head.right + 1 && title.left >= head.left - 1,
+      primaryVisible: getComputedStyle(document.querySelector('#btn-project-detail-chat-top')).display !== 'none',
+    };
+  });
+  expect(detail.overflow).toBeLessThanOrEqual(1024);
+  expect(detail.titleInside).toBe(true);
+  expect(detail.primaryVisible).toBe(true);
+});
+
+test('overlays fit the narrow host panel and keep focus', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  await page.waitForTimeout(300);
+  const settings = await page.locator('#settings-modal').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { left: box.left, right: box.right, width: innerWidth };
+  });
+  expect(settings.left).toBeGreaterThanOrEqual(0);
+  expect(settings.right).toBeLessThanOrEqual(settings.width + 1);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.waitForTimeout(300);
+  const palette = await page.locator('#cmd-palette').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { left: box.left, right: box.right, width: innerWidth, focused: document.activeElement?.id };
+  });
+  expect(palette.left).toBeGreaterThanOrEqual(0);
+  expect(palette.right).toBeLessThanOrEqual(palette.width + 1);
+  expect(palette.focused).toBe('cmd-input');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  await page.waitForTimeout(300);
+  const narrow = await page.locator('#settings-modal').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { right: box.right, width: innerWidth };
+  });
+  expect(narrow.right).toBeLessThanOrEqual(narrow.width + 1);
+});
+
+test('focus ring stays visible and does not move layout', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const before = await page.locator('#btn-topbar-new').boundingBox();
+  await page.locator('#btn-topbar-new').focus();
+  const focus = await page.locator('#btn-topbar-new').evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { width: style.outlineWidth, style: style.outlineStyle, box: el.getBoundingClientRect().width };
+  });
+  expect(parseFloat(focus.width)).toBeGreaterThanOrEqual(2);
+  expect(focus.style).not.toBe('none');
+  expect(focus.box).toBe(before.width);
+});
+
+test('language switching keeps action icons and updates their labels', async ({ page, request }) => {
+  await seedContractProject(request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('#dashboard-cases .case-overview-row').first().click();
+  await page.waitForTimeout(700);
+  await page.locator('#btn-settings').click();
+  await page.locator('[data-settings-lang="en"]').click();
+  await page.locator('#st-close').click();
+  await expect(page.locator('#btn-project-detail-chat-top svg')).toHaveCount(1);
+  await expect(page.locator('#btn-project-detail-chat-top')).toContainText('Open DSH chat');
+  await page.locator('#project-detail-more summary').click();
+  for (const id of ['btn-project-detail-folder', 'btn-project-detail-edit', 'btn-project-detail-settings', 'btn-project-detail-delete']) {
+    await expect(page.locator(`#${id} svg`)).toHaveCount(1);
+  }
 });

@@ -1,0 +1,133 @@
+# UI Contract Compliance & High-fidelity Refinement
+
+Date: 2026-11-30 · Scope: existing DSH QA workbench only · Source of truth: `DESIGN.md`
+
+This pass treats `DESIGN.md` as a contract, not a starting point. No navigation, workflow, data model, approval semantics, theme model, or DSH integration was redesigned. The work was: inventory the real UI, compare it with the contract, repair implementation drift, and verify the rendered result at the host widths and themes that actually ship.
+
+## 1. UI Inventory
+
+| Surface | Variants checked | Result |
+|---|---|---|
+| Shell | top bar, four destinations, chat entry, search icon, mobile nav row, status/version | compliant |
+| 测试首页 | attention queue + DSH suggestions, metrics, mini calendar, active projects, activity, empty states, sample notice | refined |
+| 项目看板 | six stages, all/project/iteration filters, side-panel horizontal columns, phone stack, empty stages, long names | refined |
+| 日历排期 | month/week/day, toolbar, selected-day agenda, month summary, overflow, phone toolbar | refined |
+| QA Skills | loading, loaded, filters, search, install/uninstall, pagination, empty catalog | refined |
+| DSH 对话 | three-panel workspace, project sidebar, chat head, radar, composer, empty/placeholder states | refined |
+| 项目详情 | header, six tabs, overview, requirements/cases, quality tasks, defects/risks, delivery/gate, activity | refined |
+| 项目详情 · 门禁 | pending decision panel, approve/reject note, audit fields, computed gates | compliant |
+| Overlays | settings, command palette, action desk, quick-preview drawer, create project, confirm/input dialogs | refined |
+| Themes | light, dark, system at 720–1440 and 390 | verified |
+
+Not applicable in this repository: native iOS/Android surfaces, marketing pages, marketplace checkout.
+
+## 2. Design Compliance Matrix
+
+| Dimension | Contract | Evidence | Status |
+|---|---|---|---|
+| Brand / action colour | `#004AC6` only | computed accent on buttons, links, selected nav | pass |
+| Palette | warm-neutral page, white panel, semantic success/warning/danger | token audit + both themes | pass |
+| Typography | page 28, section 18, labels 12–14, functional floor 12 | automated walk of visible text at 1440/1024/720/390 | pass (documented calendar + brand exceptions) |
+| Icons | inline SVG, 18px, 1.8px stroke | 1135/1135 visible SVGs are 18×18 with 1.8px stroke | pass |
+| Radii | controls 6–8, panels 12, status pills | representative computed audit | pass |
+| Spacing | 2/4/8/12/16/24/32/48 scale | page insets, panel padding, row gaps | pass |
+| Control heights | compact 28, default 32, input 36, tabs 38 | toolbar and form measurements | pass |
+| Alignment | one page inset per breakpoint; shared panel edges | 24px desktop, 16px ≤960; page heads and panels aligned | pass |
+| Board | six stages, internal horizontal scroll, phone stack, neutral stages | 720/834/1024/1440 + phone scroll test | pass |
+| Calendar | full month reachable < 1180, 11px only for weekdays/pills | 42 cells at every width, no clipping | pass |
+| Inspector | hidden < 1280, visible at 1280 | breakpoint test | pass |
+| Long content | no host overflow, controls stay reachable | long Chinese/English project test | pass |
+| Scroll ownership | one owner per region; no page-level horizontal scroll | 8 widths × pages; no overflow | pass |
+| Overlays | fit host, focus enters, no clipping | settings/palette at 720 and 390 | pass |
+| Themes | same structure, readable surfaces, no layout change | light/dark screenshots + dark overflow test | pass |
+| Embedded host | container-driven layout, no fixed viewport sizing | browser simulation at host widths | partial (real DSH frame not automated) |
+
+## 3. Findings Repaired
+
+### P1 — Contract violations visible across the product
+
+- **Icons were 13–17px with mixed optical weight.** 326 icons at 14px, 225 at 16px, 182 at 17px, plus 15px and 25px outliers. All visible icons now render at 18×18 with a 1.8px stroke; search glyphs no longer shrink inside flex toolbars.
+- **Functional text below the 12px floor.** Board badges and feet were 10px; tab counts, due chips, project keys, live/radar labels, assistant metadata, palette hints and form notes were 10–11px. They are now 12px. Remaining 11px is limited to month-grid weekdays, compact calendar pills and the decorative logo letters, which the contract names as exceptions.
+- **Control heights drifted inside toolbars.** The calendar toolbar mixed 26/28/31/32/34; skills mixed 26/28; the top bar mixed 28/30/34. Now: 32px top-bar controls, 32px calendar/skills/detail actions, 36px form fields, 30px nav items, 38px section tabs.
+- **Page insets disagreed.** Dashboard was 18px at 1024/834 while other pages were 24/16; detail was 14px when other pages were 16px. Now 24px for desktop/side-panel and 16px for narrow widths, including the project detail header and layout.
+- **Page titles were 24px while the contract says 28px.** Board, calendar, skills and project detail now use 28px; the phone detail entity title uses the documented 22px adaptation.
+- **Radii drifted off the 6/8/12 scale.** 10px KPI cards, 7px form controls, 10px status selects, 9–10px rows and 5px filter chips were normalised. Calendar event pills keep 4px and status pills keep the pill radius.
+- **Board cards carried five equal badges and a 10px foot.** They now use one 12px stat line (需求/用例/里程碑/缺陷), keep only semantic flags (待审批), and a 14px title. Empty stages on phones collapse from a fixed 230px to a 57px header.
+- **Nested priority card.** The “优先处理” block inside the action queue was an inset card inside a card; it is now a divided row inside the queue surface.
+- **High-frequency actions lacked icons.** Project detail primary/chat/files/edit/settings/delete, chat-head project detail/files, dashboard chat full/new, skills refresh and gate approve/reject now use the existing SVG family. Labels moved into spans so language switching preserves the icon.
+
+### P2 — Polish and density
+
+- `border-radius` and `font-size` guards were added at the end of `public/v6.css` for the specific legacy rules that won by specificity, without changing the cascade order or adding a second design system.
+- Calendar toolbar is a two-row grid on phones, skills toolbar is one row, and the phone drawer hides the duplicated inner sidebar and uses a 2-column KPI grid.
+- Sample-data strip is one row on phones; controls do not wrap into full-width bars.
+
+## 4. CSS and Component Changes
+
+- `public/v6.css`: icon contract, functional text floor, control heights/radii, page insets, board stat line, flattened queue, calendar/skills phone toolbars, drawer/mobile refinements, cascade guards.
+- `public/index.html`: icon markup for high-frequency actions and label spans for i18n-safe icons.
+- `public/app.js`: board card anatomy, labelled folder button span, gate action icons; no business logic change.
+- `DESIGN.md`: Contract Additions (alignment, embedded workspace, component consistency, icons, density, scroll, overlays, visual DoD) and revision note.
+- `test/e2e/visual-contract.spec.js`: seven new stable contract tests (tokens, control heights/insets, host widths/themes, inspector breakpoint, long content, overlays, focus ring).
+
+## 5. Verification
+
+| Command | Result |
+|---|---|
+| `npm run test:unit` | 318 passed |
+| `npm run test:e2e` | 164 passed (152 baseline + prior feature tests + 8 new contract tests including language-switch icon retention) |
+| `git diff --check` | pass |
+| Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
+| Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
+| Text audit | no functional text below 12px except the documented calendar/brand exceptions (11px remains only for 7 weekdays, 5 calendar pills and the decorative logo letters) |
+| Calendar audit | 42 month cells reachable at every tested width |
+| Visual review | before/after captures at 1440, 1180, 1024, 834, 720 and 390; light/dark; overlays and detail surfaces |
+
+The verification uses a real Chromium render of the standalone workbench with the same CSS and DOM loaded inside the DSH host. It is **browser simulation**, not live DSH frame automation; the real host frame was not instrumented.
+
+## 6. Remaining Issues / Not Verified
+
+- **DSH host frame**: the side-panel iframe itself was not driven; widths 720–1180 are simulated with the same container CSS. Treat the host-specific iframe behaviour as not verified.
+- **Full WCAG audit**: contrast was sampled for the main token pairs; a complete axe/Lighthouse pass with all states is still outstanding.
+- **Skills first load**: the catalog takes 2–4 seconds on first open in this environment; a loading state prevents a false empty state, but there is no cache.
+- **Calendar exceptions**: weekday headers and event pills remain 11px by contract; day numbers and agenda labels are 12px.
+- **Native select popups and OS-level tooltips** are outside browser control and were not visually audited.
+- Dead legacy `.global-search` rules remain in CSS after the search field was removed; removing them is a separate cleanup with no visual effect.
+- The chart/analytics surface is not present, so no chart audit applies.
+
+## 7. UI Quality Gate
+
+| Group | Item | Status |
+|---|---|---|
+| DESIGN | brand colour unchanged | pass |
+| DESIGN | typography matches contract (12–28 + documented exceptions) | pass |
+| DESIGN | icons 18/1.8 | pass |
+| DESIGN | control 6–8, panel 12 | pass |
+| DESIGN | CSS cascade order preserved | pass |
+| Pixel | page regions aligned | pass |
+| Pixel | metric baselines aligned | pass |
+| Pixel | button/input heights consistent | pass |
+| Pixel | icon/text alignment | pass |
+| Pixel | spacing/radii/borders unified | pass |
+| Pixel | no meaningless nested cards | pass |
+| Host | 720–1180 primary range | pass (simulated) |
+| Host | 1440 layout | pass |
+| Host | 1180 calendar contract | pass |
+| Host | 1280 inspector contract | pass |
+| Host | composer reachable | pass |
+| Host | no global horizontal scroll | pass |
+| Host | phone capability retained | pass |
+| States | light/dark/system | pass |
+| States | hover/active/focus-visible | pass |
+| States | long text safe | pass |
+| States | overlay not clipped | pass |
+| States | loading no jitter | pass |
+| States | empty/error clear | pass |
+| Engineering | all actual pages inspected | pass |
+| Engineering | second visual review | pass |
+| Engineering | visual contract tests | pass |
+| Engineering | regression suite | pass |
+| Engineering | no unnecessary dependency | pass |
+| Engineering | not-verified items recorded | pass (host frame / full WCAG) |
+
+Score: **28/30**, with two partial items: real DSH host-frame verification and a full accessibility audit.

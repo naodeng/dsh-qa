@@ -1103,7 +1103,8 @@ html[data-theme="dark"] .metric-icon { background: var(--v6-page); }
 @media (max-width: 720px) {
   #view-board .board-page { height: 100%; min-height: 0; overflow-y: auto; }
   #view-board .board { display: flex; flex-direction: column; overflow: visible; }
-  #view-board .board .col { min-height: 0; height: auto; }
+  #view-board .board .col { flex: 0 0 auto; min-width: 0; min-height: 0; height: auto; max-height: none; }
+  #view-board .board .col[data-empty="true"] { flex-basis: auto; }
   #view-board .board .col-cards { flex: none; overflow: visible; }
   #view-board .board .col[data-empty="true"] .col-cards { display: none; }
   #view-board .board .col[data-empty="true"] { border-style: dashed; }
@@ -1306,3 +1307,328 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
   .sample-data-notice > div span { display: none; }
   .sample-data-notice .btn { flex: none; margin-left: auto; }
 }
+
+/* ==========================================================================
+   DESIGN.md compliance layer
+   Icons 18px/1.8 · functional text ≥12px (calendar weekdays/pills excepted)
+   controls 6–8px · panels 12px · one scroll owner · aligned page edges
+   ========================================================================== */
+
+/* --- icon family --- */
+.top-nav .nav-item svg,
+.top-actions .btn svg,
+.btn svg,
+.settings-toggle svg,
+.back-dsh-btn svg,
+.attention-mark svg,
+.case-search svg,
+.model-reminder svg,
+.attachment-remove svg,
+.send-btn svg,
+.theme-option-icon svg,
+.privacy-note svg,
+.metric-icon svg,
+.mobile-search-btn svg,
+.skill-mark svg,
+.skills-empty-mark svg { width: 18px; height: 18px; stroke-width: 1.8; }
+
+/* --- functional text floor --- */
+#board .card-badges .badge,
+.card-badges .badge,
+.badge,
+#board .card-foot,
+.card-foot,
+#board .card-detail-link,
+.card-detail-link,
+.card-meta,
+.card-mat,
+.col-count,
+.nav-count,
+.attention-time,
+.attention-due,
+.row-detail-link,
+.last-active,
+.case-main span,
+.skill-unavailable,
+.skills-other-count,
+#view-assistant .ci-meta,
+.ai-orb,
+.assistant-policy-card,
+.ai-control-panel .model-note,
+#chat-pane.chat-pane-rail .chat-mode-label,
+#chat-pane.chat-pane-rail #chat-head-meta,
+.status-pill,
+.composer-note,
+.legal-mode-badge,
+.live-dot,
+.action-desk-count,
+#action-desk-modal .modal-sub,
+.stage-position,
+.cmd-row small,
+.cmd-group b,
+.cmd-foot,
+.cmd-foot kbd,
+.cmd-palette-search input,
+.mini-day,
+.day-number,
+.tab-count { font-size: 12px; }
+
+.col-count, .tab-count { min-height: 18px; }
+
+/* --- control heights --- */
+#topbar .top-actions .btn,
+.topbar-chat,
+#btn-topbar-new,
+.settings-toggle,
+#btn-mobile-search,
+#btn-new-case-board { height: 32px; min-height: 32px; }
+.top-nav .nav-item { height: 30px; }
+.calendar-toolbar select,
+.calendar-toolbar input,
+.calendar-toolbar .month-nav button,
+.calendar-toolbar .calendar-view-switch button,
+.calendar-toolbar #btn-add-schedule,
+.month-nav button,
+.square-add,
+#cal-today { height: 32px; min-height: 32px; }
+.skills-toolbar .skills-search { height: 32px; }
+.skills-toolbar .skills-search input { height: 100%; }
+#btn-skills-refresh { height: 32px; min-height: 32px; }
+.case-search { height: 32px; }
+.case-search input { height: 100%; }
+#view-assistant .model-switch select { height: 100%; }
+#view-assistant .chat-head-actions .btn { min-height: 32px; }
+#view-project-detail .project-detail-actions .btn,
+#view-project-detail .project-detail-more > summary { min-height: 32px; height: 32px; }
+.delivery-gate-controls select,
+.delivery-gate-controls .btn,
+.gate-decision-actions .btn { min-height: 32px; }
+.detail-form-grid input,
+.detail-form-grid select { height: 36px; min-height: 36px; }
+.drawer-head-actions .btn,
+.drawer-head-actions .icon-btn { min-height: 32px; }
+
+/* --- control radii (panels keep 12px) --- */
+.btn, .btn.primary, .icon-btn, .pane-collapse.inline, .small-square,
+.status-select, .case-item, .attention-item, .quality-task-choice,
+.calendar-view-switch, .month-nav button, .square-add, .day-add { border-radius: 8px; }
+.day-event { border-radius: 4px; }
+.day-add { border-radius: 6px; }
+.overview-metric { border-radius: 12px; }
+.badge, .card-badges .badge { border-radius: 6px; }
+
+/* --- page edges: one padding per breakpoint --- */
+@media (max-width: 1180px) {
+  #view-dashboard .dashboard-page { padding: 24px; }
+}
+@media (max-width: 960px) {
+  #view-dashboard .dashboard-page,
+  #view-board .board-page,
+  #view-calendar .calendar-page,
+  #view-skills .skills-page { padding: 16px; }
+  #view-project-detail .project-detail-topbar,
+  #view-project-detail .project-detail-head,
+  #view-project-detail .project-detail-layout { padding-left: 16px; padding-right: 16px; }
+  #view-project-detail .detail-content { padding-left: 0; padding-right: 0; }
+}
+
+/* --- flatten the nested priority card inside the action queue --- */
+#project-action-queue .overview-next-step { padding: 10px 0 2px; border: 0; border-radius: 0; background: transparent; }
+#project-action-queue .overview-next-step .attention-item { background: transparent; }
+
+/* specific cascade guards for the 12px functional-text floor */
+#view-project-detail .detail-sidebar .tab-count,
+#view-project-detail .project-detail-page .badge,
+#view-project-detail .project-detail-actions .btn,
+#view-project-detail .project-upcoming-milestone,
+#view-project-detail .project-quality-signal,
+#view-project-detail .detail-section-head span,
+#view-project-detail .pi-head span,
+#view-project-detail .pi-head code,
+#view-project-detail .pi-row span,
+#view-project-detail .pi-row small,
+#view-project-detail .pi-risk > em,
+#view-project-detail .pi-metrics span,
+#view-project-detail .overview-metric em,
+#view-project-detail .gate-audit,
+#view-assistant .ci-meta,
+#view-assistant .model-switch,
+#view-assistant .model-switch span,
+#view-assistant .model-switch select,
+#view-assistant .chat-mode-label,
+#view-assistant #chat-head-meta,
+#view-assistant .status-pill,
+#view-assistant .legal-mode-badge,
+#view-assistant .composer-note,
+#view-assistant .composer-tools,
+#view-assistant .composer-tools button,
+#view-assistant .assistant-policy-card,
+#view-assistant .assistant-policy-card b,
+#view-assistant .context-section-title,
+#view-assistant .fi-label,
+#view-assistant .fi-meta,
+#view-assistant .radar-stage small,
+#view-assistant .radar-stat span,
+#view-assistant .model-reminder,
+#view-assistant .capability-btn,
+#view-assistant .case-sidebar-head span,
+#view-assistant .context-head span:not(.live-dot),
+#board .card-meta,
+#board .card-mat,
+#board .card-foot,
+#board .card-detail-link,
+#board .card-badges .badge,
+#board .empty-col small,
+.card-badges .badge,
+.badge,
+.board-filter-bar button,
+.mobile-board-stages button,
+.triage-filter button,
+.metric-card small,
+.metric-copy em,
+.case-main span,
+.last-active,
+.row-detail-link,
+.attention-time,
+.attention-due,
+.attention-action,
+.activity-copy span,
+.activity-time,
+.col-head-copy small,
+.col-count,
+.case-table-head,
+.stage-pill,
+.risk-badge,
+.skill-card code,
+.skill-detail,
+.skill-card-foot,
+.skills-show-other,
+.skills-other-count,
+.skills-inline-notice,
+.skills-pagination,
+.skill-unavailable,
+.stage-skill code,
+.calendar-date-controls select,
+.calendar-date-controls input,
+.calendar-view-switch button,
+.agenda-date,
+.calendar-legend,
+.day-more,
+.selected-empty,
+.calendar-month-stats span,
+#cmd-palette .modal-sub,
+.cmd-group > b,
+.cmd-row small,
+.cmd-foot,
+.cmd-foot kbd,
+.modal-sub,
+.form-scroll-hint,
+.field-note,
+.drawer-meta,
+.action-desk-count,
+.stage-position,
+.status-pill,
+.nav-count,
+.tab-count { font-size: 12px; }
+
+/* search glyphs must keep the icon contract inside flex toolbars */
+.case-search svg, .skills-search svg { flex: none; width: 18px; height: 18px; }
+.service-status { font-size: 12px; }
+.ai-control-panel .ai-control-hero p { font-size: 12px; }
+
+/* final control geometry guards */
+#view-project-detail .overview-metric { border-radius: 12px; }
+#view-project-detail .detail-form-grid input,
+#view-project-detail .detail-form-grid select,
+#view-project-detail .detail-form-grid textarea { border-radius: 8px; }
+#view-assistant .model-switch select { height: 32px; }
+.delivery-gate-controls select { height: 32px; min-height: 32px; }
+.drawer-head-actions .icon-btn { width: 32px; height: 32px; }
+.settings-section .language-option { min-height: 32px; }
+
+/* board cards: one compact stat line instead of five equal pills */
+#board .card-title { font-size: 14px; }
+#board .card-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; color: var(--v6-muted); font-size: 12px; line-height: 1.4; }
+#board .card-stats .warn { color: var(--v6-warning); }
+#board .card-stats .danger { color: var(--v6-danger); }
+#board .card-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+/* page-title / section-title contract */
+.page-head h1 { font-size: 28px; line-height: 1.25; }
+#view-project-detail .project-detail-title-row h1 { font-size: 28px; line-height: 1.25; }
+#view-project-detail .detail-section-head h2 { font-size: 18px; }
+@media (max-width: 720px) {
+  #view-project-detail .project-detail-title-row h1 { font-size: 22px; }
+}
+.triage-filter button, .board-filter-bar button, .mobile-board-stages button,
+.skills-filters button, .calendar-view-switch button { border-radius: 6px; }
+.calendar-toolbar select, .calendar-toolbar input { border-radius: 8px; }
+#view-project-detail .project-detail-page .detail-form-grid input,
+#view-project-detail .project-detail-page .detail-form-grid select,
+#view-project-detail .project-detail-page .detail-form-grid textarea { border-radius: 8px; }
+.fi-icon { font-size: 12px; }
+
+/* spacing rhythm: page 24/16, sections 16, panels 16, cards 12 */
+.dashboard-grid { gap: 16px; }
+.metric-grid { gap: 12px; }
+.panel-head { padding: 16px 16px 8px; }
+.case-table-head { padding: 0 16px 8px; }
+.case-overview-row { padding: 12px 16px; }
+.attention-item { padding: 12px 16px; }
+.activity-list { padding: 0 16px 16px; }
+.mini-calendar { padding: 0 12px 8px; }
+.ai-control-panel { padding: 16px; }
+#view-board .board-page { padding: 24px 24px 16px; }
+#view-calendar .calendar-page { padding: 24px 24px 16px; }
+.card { padding: 12px; }
+.skill-card { padding: 16px; }
+.skills-toolbar { padding: 8px 12px; }
+.calendar-toolbar { padding: 12px; }
+.detail-card { padding: 16px; }
+.drawer-head { padding: 16px; }
+@media (max-width: 960px) {
+  #view-board .board-page, #view-calendar .calendar-page { padding: 16px; }
+  .panel-head { padding: 14px 16px 8px; }
+}
+.action-suggestions-head b, .action-suggestions-head span { font-size: 12px; }
+.action-suggestions .attention-title, .action-suggestions .attention-meta { font-size: 12px; }
+
+/* remaining functional microcopy across secondary states */
+.action-queue-error,
+.empty-tip,
+.empty-col,
+.selected-empty,
+.agenda-date,
+.calendar-legend,
+.skills-summary,
+.skills-pagination,
+.skills-inline-notice,
+.release-summary,
+.release-pagination,
+.capability-tabs button,
+.slash-suggestion code,
+.host-run-controls select,
+.artifact-checks,
+.model-switch select,
+.project-detail-head p:last-child,
+.folder-visual b,
+.overview-context-card > span,
+.overview-context-card small,
+.switch-copy b,
+.theme-option strong,
+.metric-card small,
+.metric-card em,
+.control-row b,
+.activity-icon,
+.coverage-badge,
+.ai-chip,
+.project-action-queue .attention-meta,
+.composer-note,
+.form-scroll-hint { font-size: 12px; }
+
+/* finish the spacing scale on shell and page-level surfaces */
+.metric-card { padding: 12px 16px; }
+.mobile-nav { padding: 0 12px; }
+@media (max-width: 960px) { .panel-head { padding: 16px 16px 8px; } }
+#view-project-detail .project-detail-head { padding-top: 16px; }
+#settings-modal .language-option { height: 32px; min-height: 32px; }

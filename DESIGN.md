@@ -164,3 +164,58 @@ The theme picker provides light, dark, and system options and states that themes
 ## Implementation Layer
 
 `public/style.css` remains the legacy component stylesheet. `public/v6.css` is loaded after it and is the v6 visual layer; the cascade order is intentional. Keep critical shell, dashboard, board, calendar, assistant and form contracts covered by `test/e2e/visual-contract.spec.js` when changing this layer. Pixel snapshots are not committed because sample data, dates and host fonts differ between local and CI runs; the contract assertions pin computed type, layout, visibility and overflow behavior instead.
+
+## Contract Additions
+
+These rules make the existing design contract executable. They refine the sections above; they do not replace the visual world, palette, type hierarchy, or workflow semantics.
+
+### Alignment & Visual Rhythm
+
+The workbench uses one alignment baseline across page headers, section headings, panels, toolbars, tables, and assistant surfaces. At 1440px the work area insets content by 24px; at side-panel widths up to 960px it uses 16px. Page titles, panel outer edges, and toolbar outer edges share that inset. Inner panel padding may differ by component, but sibling panels in the same region use the same padding.
+
+Controls within one toolbar share a height and vertical centre. Icons align optically with their label and keep their box when the label changes. Metric cards in a group align label, value, and scope baselines; a longer scope may wrap but must not push the value baseline out of line. Use the existing spacing scale (`2/4/8/12/16/24/32/48`) instead of page-specific values, and prefer a divider, tint, or spacing over nesting another card.
+
+### Embedded Workspace
+
+The DSH content container is the layout boundary. The workbench sizes from the container it is given, not from the browser window: 720–1180px is the primary side-panel range, 1440px is the widest desktop layout, and phones stay usable. Navigation, required actions, the active task surface, and the assistant composer must remain reachable as the host resizes. Secondary regions collapse according to the existing breakpoints. Avoid fixed `100vw`/`100vh` workspace dimensions, unintended horizontal overflow, and overlapping scroll containers; full-screen overlays are allowed to use the container viewport because they are inside the host frame.
+
+### Component Consistency
+
+Controls use three heights: compact 28px (chips, card actions in dense lists), default 32px (toolbars, top bar, header actions, form buttons), and input 36px (text fields, selects, textareas). Navigation tabs use 38px. The same control in the same role keeps its height across pages. Panels use 12px radius; controls use 6–8px; status labels are pills. Buttons, inputs, selects, and tabs share border, focus, hover, and disabled treatment. A content difference may change a component's natural height, but not its padding rhythm or baseline.
+
+### Icon Usage
+
+Use the existing inline SVG family at 18px with a 1.8px stroke. Icons are recognition aids, not decoration. Navigation, frequent actions, panel controls, file actions, assistant controls, and semantic quality states use icons; icon-only controls have accessible names and titles. The same action uses the same icon everywhere. Do not introduce another icon library, emoji, or a second stroke weight.
+
+### Content Density & Long Text
+
+Prefer usable information density over decorative whitespace. Long project names, model names, skill identifiers, file paths, requirement titles, and activity descriptions must not expand the host container or hide critical controls. Use wrapping, ellipsis with a title, line clamping, and local overflow. Critical business content remains reachable in a detail view or tooltip. Functional text never drops below 12px to solve a space problem; the only documented 11px exceptions are month-grid weekdays, compact calendar pills, and the decorative logo letters. On phones, page titles stay 28px and the project entity title steps to 22px to keep the first viewport usable.
+
+### Scroll Ownership
+
+Each region has one intended scroll owner. Dashboard, board, calendar, skills, project detail, assistant messages, sidebars, inspector, and overlays must not create accidental nested scrolling. The board may scroll horizontally inside the board viewport at tablet and side-panel widths; tables and code blocks may scroll locally. Sticky headers, footers, and composers must not cover actionable content. Do not use global `overflow: hidden` to hide a layout defect.
+
+### Overlay Behavior
+
+Dialogs, drawers, dropdowns, popovers, tooltips, and the command palette stay usable inside the DSH host frame. They use the shared 12px radius, thin border, restrained shadow, and consistent close/control treatment. Overlays adapt their width and internal scrolling when space is tight and must not be clipped by an ancestor. Focus enters the overlay, stays inside while it is open, and returns to the trigger when it closes.
+
+### Visual Quality Contract
+
+A page is visually complete when:
+
+- its layout respects the host container and the page insets above;
+- adjacent regions and shared components align;
+- typography, spacing, radii, borders, and icons follow this document;
+- functional text is readable and no unintended horizontal scroll exists;
+- light, dark, and system themes share the same structure and remain legible;
+- hover, active, selected, focus-visible, disabled, and loading do not shift layout;
+- long content does not obscure controls;
+- empty, loading, and error states explain themselves and offer one relevant next action;
+- existing QA workflow, human approval, and DSH test-mode semantics are unchanged;
+- relevant visual-contract and regression tests pass.
+
+Pixel snapshots are not committed; evidence comes from rendered-page review and stable computed-style, geometry, visibility, and overflow assertions. Independent-browser checks are labelled as such and are not presented as DSH host verification.
+
+## Revision Notes
+
+- 2026-11-30: Added the Contract Additions above, normalised the functional type floor to 12px, the icon family to 18px/1.8px, control heights to 28/32/36px, page title to 28px, and unified page insets (24px desktop / 16px side panel). Clarified scroll ownership, overlay behaviour, long-content handling, and the phone entity-title exception (22px).

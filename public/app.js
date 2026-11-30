@@ -433,6 +433,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       list.innerHTML = `<div class="skills-empty"><span class="skills-empty-mark">${SKILL_ICON}</span><h2>${esc(localizedText('正在加载技能目录', 'Loading the skill catalog'))}</h2><p>${esc(localizedText('正在读取 QA Skills 目录与本地安装状态。', 'Reading the QA Skills catalog and local install state.'))}</p></div>`;
       return;
     }
+    const summary = document.querySelector('.skills-summary');
+    if (summary) summary.classList.toggle('hidden', Boolean(state.skillLoading && !skills.length));
     const showOther = Boolean(state.skillShowOther);
     const defaultSkills = showOther ? skills : skills.filter((skill) => !(skill.installedOnly || skill.availableInRepository === false));
     $('#skills-count').textContent = defaultSkills.length;
@@ -1172,9 +1174,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function cardHtml(card) {
     const counts = card.counts;
     const mats = (card.latestMaterials || []).slice(0, 2).map((m) => `<div class="card-mat">${FEED_ICON[m.type] || '记'} · ${esc(m.label)}</div>`).join('');
+    const en = currentLang() === 'en';
+    const milestoneTone = counts.milestoneOverdue ? ' danger' : counts.milestoneSoon ? ' warn' : '';
     return `<div class="card-top"><div class="card-title">${esc(card.title)}</div>${card.aiActive ? '<span class="ai-chip">AI</span>' : ''}</div>
       <div class="card-meta">${esc(card.projectKey || t('case.table.project'))} · ${esc(KIND_CN[card.kind] || card.typeLabel)}</div>
-      <div class="card-badges"><span class="badge">${currentLang() === 'en' ? 'Requirements' : '需求'} ${counts.requirements}</span><span class="badge ${counts.milestoneOverdue ? 'danger' : counts.milestoneSoon ? 'warn' : ''}">${currentLang() === 'en' ? 'Milestones' : '里程碑'} ${counts.milestones}</span><span class="badge">${currentLang() === 'en' ? 'Cases' : '用例'} ${counts.testcases}</span><span class="badge ${counts.defectsOpen ? 'danger' : ''}">${currentLang() === 'en' ? 'Defects' : '缺陷'} ${counts.defects}</span><span class="badge doc">${currentLang() === 'en' ? 'Reports' : '报告'} ${counts.reports}</span>${counts.pendingGates ? `<span class="badge gate">${currentLang() === 'en' ? 'Gates' : '待审批'} ${counts.pendingGates}</span>` : ''}</div>${mats ? `<div class="card-mats">${mats}</div>` : ''}<div class="card-foot">${fmtTime(card.lastActivityAt)}<button class="card-detail-link" type="button" data-card-preview>${currentLang() === 'en' ? 'Quick preview' : '快速预览'}</button></div>`;
+      <div class="card-stats"><span>${en ? 'Req' : '需求'} ${counts.requirements}</span><span>${en ? 'Cases' : '用例'} ${counts.testcases}</span><span class="${milestoneTone.trim()}">${en ? 'Milestones' : '里程碑'} ${counts.milestones}</span><span class="${counts.defectsOpen ? 'danger' : ''}">${en ? 'Defects' : '缺陷'} ${counts.defects}</span></div>
+      ${counts.pendingGates ? `<div class="card-flags"><span class="badge gate">${en ? 'Gates' : '待审批'} ${counts.pendingGates}</span></div>` : ''}${mats ? `<div class="card-mats">${mats}</div>` : ''}<div class="card-foot">${fmtTime(card.lastActivityAt)}<button class="card-detail-link" type="button" data-card-preview>${en ? 'Quick preview' : '快速预览'}</button></div>`;
   }
   function makeCardEl(card) {
     const el = document.createElement('article');
@@ -2278,7 +2283,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         p.product ? `<span data-project-product>${esc(`${t('detail.productLabel')}：${p.product}`)}</span>` : '',
         `<button id="overview-upcoming-milestone" class="project-upcoming-milestone" type="button"></button>`,
       ].filter(Boolean).join('<span aria-hidden="true">·</span>');
-      $('#btn-project-detail-folder').textContent = p.workspacePath ? (currentLang() === 'en' ? 'Open project files' : '打开项目文件') : (currentLang() === 'en' ? 'Create project files' : '创建项目文件');
+      const folderLabel = $('#project-detail-folder-label') || $('#btn-project-detail-folder');
+      if (folderLabel) folderLabel.textContent = p.workspacePath ? (currentLang() === 'en' ? 'Open project files' : '打开项目文件') : (currentLang() === 'en' ? 'Create project files' : '创建项目文件');
       const stageIndex = Math.max(0, state.columns.findIndex((column) => column.id === p.status));
       const stagePercent = state.columns.length > 1 ? Math.round(stageIndex / (state.columns.length - 1) * 100) : 0;
       $('#project-detail-summary').innerHTML = `<div class="sidebar-stage"><div><span>${currentLang() === 'en' ? 'Project stage' : '项目阶段'}</span><b>${esc(stageTitle)}</b></div><div class="stage-track"><i style="width:${stagePercent}%"></i></div><small>${stageIndex + 1} / ${state.columns.length} ${currentLang() === 'en' ? 'stages' : '阶段'}</small></div><div class="sidebar-facts"><div><span>${currentLang() === 'en' ? 'Last updated' : '最近更新'}</span><b>${esc(fmtTime(p.updatedAt || p.createdAt))}</b></div><div><span>${currentLang() === 'en' ? 'Owner' : '负责人'}</span><b>${esc(p.owner || t('detail.valueNotSet'))}</b></div></div>`;
@@ -3562,7 +3568,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const audit = !computed && gate.decision
         ? `<div class="gate-audit"><span>${localizedText('审批人', 'Approver')}：${esc(gate.decidedBy || localizedText('未记录', 'Not recorded'))}</span><span>${esc(gate.decidedAt ? fmtDateFull(gate.decidedAt) : '')}</span>${gate.decisionNote ? `<span class="gate-audit-note">${localizedText('意见', 'Note')}：${esc(gate.decisionNote)}</span>` : ''}</div>`
         : '';
-      const actions = !computed && gate.status === 'pending' ? `<div class="gate-decision"><label class="gate-decision-field"><span>${localizedText('审批意见', 'Approval note')}</span><textarea data-decision-note rows="2" placeholder="${esc(localizedText('通过可留空；驳回必须说明原因。', 'Optional when approving; required when rejecting.'))}"></textarea></label><div class="gate-decision-actions"><button class="btn sm" data-decision="reject" type="button">${localizedText('驳回', 'Reject')}</button><button class="btn primary" data-decision="approve" type="button">${localizedText('通过门禁', 'Approve gate')}</button></div><p class="gate-decision-hint">${localizedText('通过后会记录为负责人审批，并允许流程继续。审批决定不可撤回。', 'Approval records an owner decision and lets the workflow continue. It cannot be undone.')}</p></div>` : '';
+      const actions = !computed && gate.status === 'pending' ? `<div class="gate-decision"><label class="gate-decision-field"><span>${localizedText('审批意见', 'Approval note')}</span><textarea data-decision-note rows="2" placeholder="${esc(localizedText('通过可留空；驳回必须说明原因。', 'Optional when approving; required when rejecting.'))}"></textarea></label><div class="gate-decision-actions"><button class="btn sm" data-decision="reject" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>${localizedText('驳回', 'Reject')}</button><button class="btn primary" data-decision="approve" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>${localizedText('通过门禁', 'Approve gate')}</button></div><p class="gate-decision-hint">${localizedText('通过后会记录为负责人审批，并允许流程继续。审批决定不可撤回。', 'Approval records an owner decision and lets the workflow continue. It cannot be undone.')}</p></div>` : '';
       const gateTypeLabel = (currentLang() === 'en' ? GATE_EN : GATE_CN)[gate.type] || gate.type || localizedText('质量门禁', 'Quality gate');
       return `<div class="list-item" data-gate-id="${esc(gate.id)}"${gate.qualityTaskId ? ` data-quality-task-id="${esc(gate.qualityTaskId)}"` : ''}><div class="li-title"><span data-user-content>${esc(gate.title || localizedText('质量评估', 'Quality evaluation'))}</span> ${badge} <span class="badge">${esc(gateTypeLabel)}</span></div>${taskMeta}<div class="li-sub" data-user-content>${esc(summary || '')}</div>${actions}${audit}</div>`;
     }).join('');
