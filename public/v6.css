@@ -1847,3 +1847,10 @@ body.board-dragging .empty-col small { display: block; }
 .full-day.selected { background: var(--v6-blue-soft); outline: 1px solid var(--v6-blue); outline-offset: -1px; }
 .full-day.selected .day-number { color: var(--v6-blue-ink); background: var(--v6-blue); }
 .full-day.today:not(.selected) .day-number { color: var(--v6-blue-ink); background: var(--v6-blue); }
+
+/* final polish: neutral stage markers, semantic activity icons, one standalone hint */
+#board .col-dot { background: var(--v6-faint); }
+.activity-icon svg, .fi-icon svg { width: 18px; height: 18px; }
+body.dsh-standalone .model-reminder { display: none; }
+.verified-evidence-link { padding: 0; border: 0; background: transparent; color: var(--v6-faint); }
+.skill-card-foot .btn { display: inline-flex; align-items: center; gap: 6px; }

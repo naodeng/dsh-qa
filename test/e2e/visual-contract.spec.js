@@ -50,12 +50,13 @@ test('v6 1024 desktop keeps the two-column dashboard and readable board cards', 
   const board = await page.evaluate(() => {
     const card = document.querySelector('#board .card');
     const col = document.querySelector('#board .col');
-    return { cardTitle: getComputedStyle(card.querySelector('.card-title')).fontSize, cursor: getComputedStyle(card).cursor, colWidth: col.getBoundingClientRect().width, cardWidth: card.getBoundingClientRect().width, emptyHint: document.querySelector('.empty-col small')?.textContent };
+    return { cardTitle: getComputedStyle(card.querySelector('.card-title')).fontSize, cursor: getComputedStyle(card).cursor, colWidth: col.getBoundingClientRect().width, cardWidth: card.getBoundingClientRect().width, dot: getComputedStyle(col.querySelector('.col-dot')).backgroundColor, emptyHint: document.querySelector('.empty-col small')?.textContent };
   });
   expect(board.cardTitle).toBe('14px');
   expect(board.cursor).toBe('grab');
   expect(board.colWidth).toBeGreaterThanOrEqual(209);
   expect(board.cardWidth).toBeLessThanOrEqual(board.colWidth - 10);
+  expect(board.dot).not.toBe('rgb(0, 74, 198)');
   expect(board.emptyHint).toContain('拖动卡片');
 });
 
@@ -549,4 +550,5 @@ test('calendar selected day uses a light outline and the standalone assistant is
   await page.waitForTimeout(250);
   await expect(page.locator('#chat-model')).toBeDisabled();
   await expect(page.locator('#chat-model option').first()).toHaveText('请从 DSH 打开');
+  await expect(page.locator('.model-reminder')).toBeHidden();
 });

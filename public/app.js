@@ -21,6 +21,15 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     'dsh-installed': '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>',
   };
   const FEED_ICON = { req: '需', tc: '例', defect: '缺', milestone: '里', report: '报', knowledge: '知', minute: '纪', gate: '审', event: '程', member: '人', transition: '转', tool: 'AI', case: '项', run: '跑', chat: '问' };
+  const FEED_SVG = {
+    defect: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 21 20H3L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>',
+    event: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+    member: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+    gate: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>',
+    milestone: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>',
+    default: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 12h5M10 16h5"/></svg>',
+  };
+  const feedSvg = (type) => FEED_SVG[type] || FEED_SVG.default;
   const REQ_KIND_CN = { functional: '功能需求', nonfunctional: '非功能需求', risk: '风险点', issue: '问题' };
   const TC_KIND_CN = { functional: '功能', boundary: '边界', interface: '接口', ui: '界面', performance: '性能', security: '安全', compat: '兼容', other: '其他' };
   const MS_KIND_CN = { release: '发布', review: '评审', freeze: '冻结', other: '其他' };
@@ -470,10 +479,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     });
     const renderCard = (skill) => {
       const action = skill.installed
-        ? `<button class="btn subtle sm skill-uninstall" type="button" data-uninstall-skill="${esc(skill.name)}" ${state.uninstallingSkill === skill.name ? 'disabled' : ''}>${state.uninstallingSkill === skill.name ? esc(t('skills.uninstalling')) : esc(t('skills.uninstall'))}</button>`
+        ? `<button class="btn subtle sm skill-uninstall" type="button" data-uninstall-skill="${esc(skill.name)}" ${state.uninstallingSkill === skill.name ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"/></svg>${state.uninstallingSkill === skill.name ? esc(t('skills.uninstalling')) : esc(t('skills.uninstall'))}</button>`
         : skill.availableInRepository !== true
           ? `<span class="skill-unavailable" title="${esc(localizedText('Skill 仓库暂时不可用；可先浏览官网目录。', 'The skill repository is unavailable; browse the website catalog meanwhile.'))}">${esc(t('skills.unavailableInstall'))}</span>`
-          : `<button class="btn sm skill-install" type="button" data-skill-name="${esc(skill.name)}" ${state.installingSkill === skill.name ? 'disabled' : ''}>${state.installingSkill === skill.name ? esc(t('skills.installing')) : esc(t('skills.install'))}</button>`;
+          : `<button class="btn sm skill-install" type="button" data-skill-name="${esc(skill.name)}" ${state.installingSkill === skill.name ? 'disabled' : ''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>${state.installingSkill === skill.name ? esc(t('skills.installing')) : esc(t('skills.install'))}</button>`;
       return `<article class="skill-card"><div class="skill-card-head"><span class="skill-mark">${SKILL_ICONS[skill.categoryId] || SKILL_ICON}</span><div><h3>${esc(skill.title)}</h3><code>${esc(skill.name)}</code></div></div><p>${esc(skill.description)}</p><div class="skill-card-foot"><span>${esc(skill.category)}</span><a class="skill-detail" href="${esc(skill.siteUrl)}" target="_blank" rel="noreferrer">${esc(t('skills.details'))} →</a>${action}</div></article>`;
     };
     const pageSize = 24;
@@ -914,7 +923,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function renderDashboardFeed() {
     const entries = state.feed.slice(0, 6);
     $('#dashboard-feed').innerHTML = entries.length ? entries.map((entry) => `
-      <div class="activity-item"><span class="activity-icon">${FEED_ICON[entry.type] || '记'}</span><div class="activity-copy"><b>${esc(entry.label)}</b><span>${esc(entry.projectTitle || t('panel.activity'))}</span></div><span class="activity-time">${fmtTime(entry.ts)}</span></div>`).join('') : `<div class="empty-state-action"><b>${esc(localizedText('还没有工作台动态', 'No workbench activity yet'))}</b><span>${esc(localizedText('新建项目或从 DSH 对话开始，测试材料和操作留痕会出现在这里。', 'Create a project or start a DSH chat; test materials and actions will appear here.'))}</span><button class="btn sm" type="button" data-empty-new>${esc(localizedText('新建项目', 'New project'))}</button></div>`;
+      <div class="activity-item"><span class="activity-icon">${feedSvg(entry.type)}</span><div class="activity-copy"><b>${esc(entry.label)}</b><span>${esc(entry.projectTitle || t('panel.activity'))}</span></div><span class="activity-time">${fmtTime(entry.ts)}</span></div>`).join('') : `<div class="empty-state-action"><b>${esc(localizedText('还没有工作台动态', 'No workbench activity yet'))}</b><span>${esc(localizedText('新建项目或从 DSH 对话开始，测试材料和操作留痕会出现在这里。', 'Create a project or start a DSH chat; test materials and actions will appear here.'))}</span><button class="btn sm" type="button" data-empty-new>${esc(localizedText('新建项目', 'New project'))}</button></div>`;
     $('#dashboard-feed [data-empty-new]')?.addEventListener('click', () => openNewProject('project'));
   }
   function renderDashboard() {
@@ -1316,7 +1325,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     document.body.classList.toggle('dsh-standalone', !state.dshEmbedded);
     document.body.classList.toggle('dsh-connected', Boolean(state.dsh.sessionId));
     $('#service-status span').textContent = state.dshEmbedded ? `DSH · ${presetName}` : t('service.standalone');
-    if (!state.dshEmbedded) $('#channel-note').textContent = '当前是独立项目管理模式；对话、模型、技能与命令请从 DSH 侧边栏进入';
+    if (!state.dshEmbedded) $('#channel-note').textContent = localizedText('独立项目管理模式', 'Standalone project mode');
     else if (!state.dsh.sessionId) $('#channel-note').textContent = '首次进入项目时自动绑定文件夹与会话';
     else {
       const model = state.dsh.models?.current?.model;
@@ -2072,13 +2081,13 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function renderProjectRadar(p) {
     const { counts, columnIndex, policy } = projectRadarSummary(p);
-    $('#case-radar').innerHTML = `<div class="radar-stage"><small>${t('radar.stage')}</small><b>${esc(columnOf(p)?.title || p.status)}</b><div class="stage-track">${state.columns.map((column, index) => `<i class="${index <= columnIndex ? 'done' : ''}"></i>`).join('')}</div><small class="stage-position">${columnIndex + 1} / ${state.columns.length}</small></div>
+    $('#case-radar').innerHTML = `<div class="radar-stage"><small>${t('radar.stage')}</small><b>${esc(columnOf(p)?.title || p.status)}</b><div class="stage-track">${state.columns.map((column, index) => `<i class="${index <= columnIndex ? 'done' : ''}"></i>`).join('')}</div><small class="stage-position">${currentLang() === 'en' ? `Stage ${columnIndex + 1} of ${state.columns.length}` : `第 ${columnIndex + 1} 阶段 / 共 ${state.columns.length} 阶段`}</small></div>
       <div class="radar-grid"><div class="radar-stat"><b>${counts.requirements}</b><span>${t('radar.req')}</span></div><div class="radar-stat"><b>${counts.testcases}</b><span>${t('radar.tc')}</span></div><div class="radar-stat"><b>${counts.defects}</b><span>${t('radar.defect')}</span></div><div class="radar-stat"><b>${counts.milestones}</b><span>${t('radar.ms')}</span></div></div>
       <div class="assistant-policy-card"><b>${policy.enabled === false ? t('chat.mode.off') : langModeCN(policy.mode)}</b>${policy.enabled === false ? t('chat.mode.offTip') : langModeDesc(policy.mode)}<br/>${t('radar.reminder')}：${policy.reminders === 'off' ? t('radar.reminderOff') : policy.reminders === 'milestones' ? t('radar.reminderMs') : t('radar.reminderAll')}</div>`;
   }
   function renderFeed() {
     const entries = state.activeProjectId ? state.feed.filter((entry) => entry.projectId === state.activeProjectId).slice(0, 20) : state.feed.slice(0, 20);
-    $('#feed').innerHTML = entries.map((entry) => `<div class="feed-item"><span class="fi-icon">${FEED_ICON[entry.type] || '记'}</span><div class="fi-body"><div class="fi-label">${esc(entry.label)}</div><div class="fi-meta">${fmtTime(entry.ts)}</div></div></div>`).join('') || emptyHtml('暂无材料动态');
+    $('#feed').innerHTML = entries.map((entry) => `<div class="feed-item"><span class="fi-icon">${feedSvg(entry.type)}</span><div class="fi-body"><div class="fi-label">${esc(entry.label)}</div><div class="fi-meta">${fmtTime(entry.ts)}</div></div></div>`).join('') || emptyHtml('暂无材料动态');
   }
 
   // ---------- drawer ----------
