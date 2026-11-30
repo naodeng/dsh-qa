@@ -83,8 +83,7 @@ test.describe('首页', () => {
     expect(await readTypography()).toEqual(lightTypography);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-    await page.locator('#btn-settings').click();
-    await page.locator('#st-skills').click();
+    await page.locator('[data-view="skills"]:visible, [data-view-jump="skills"]:visible').first().click();
     const skillHeading = page.locator('.skill-card h3').first();
     await expect(skillHeading).toBeVisible();
     await expect.poll(() => skillHeading.evaluate((element) => {

@@ -152,3 +152,22 @@ test('手机端看板可以滚动到最后一个阶段', async ({ page }) => {
   await boardPage.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await expect(page.locator('#view-board .col[data-col="closed"]')).toBeInViewport();
 });
+
+test('手机端快速预览保持可读，不同时展示抽屉内的侧边栏', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('#mobile-nav [data-view-jump="board"]').click();
+  await page.locator('.card').first().getByRole('button', { name: '快速预览' }).click();
+  await expect(page.locator('#drawer')).toBeVisible();
+  await expect(page.locator('#drawer .drawer-title')).toBeVisible();
+  await expect(page.locator('#drawer .detail-sidebar')).toBeHidden();
+  const layout = await page.locator('#drawer').evaluate((drawer) => {
+    const title = drawer.querySelector('.drawer-title').getBoundingClientRect();
+    const metrics = drawer.querySelector('.overview-metrics').getBoundingClientRect();
+    return { drawerWidth: drawer.getBoundingClientRect().width, titleWidth: title.width, metricsWidth: metrics.width, scrollWidth: document.documentElement.scrollWidth };
+  });
+  expect(layout.drawerWidth).toBeGreaterThan(360);
+  expect(layout.titleWidth).toBeGreaterThan(200);
+  expect(layout.metricsWidth).toBeGreaterThan(300);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(390);
+});

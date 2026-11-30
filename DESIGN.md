@@ -111,7 +111,7 @@ components:
 
 ## Overview
 
-DSH QA is a local quality control room, not a generic project tracker. The interface should help a test lead answer what is risky, what is due, which project is active, and which decisions still require a human. The primary surface is the DSH side panel (roughly 720–1180px); 1440px is the widest desktop layout and phones stay usable. The shell is a top bar with three primary destinations (dashboard, board, calendar), a chat entry, a mobile navigation row, and a scrollable work area. The QA Skills catalog is a management page reached from Settings rather than a top-level destination; skills are recommended in context during the 用例设计 stage. The dashboard keeps a live DSH chat rail on wide screens; project detail keeps a risk-summary inspector on wide screens.
+DSH QA is a local quality control room, not a generic project tracker. The interface should help a test lead answer what is risky, what is due, which project is active, and which decisions still require a human. The primary surface is the DSH side panel (roughly 720–1180px); 1440px is the widest desktop layout and phones stay usable. The shell is a top bar with four primary destinations (dashboard, board, calendar, skills), a chat entry, a mobile navigation row, and a scrollable work area. Search is a compact icon that opens the command palette instead of a persistent input. The QA Skills catalog is a top-level destination; three relevant skills are also recommended in context during the 用例设计 stage. The dashboard keeps a live DSH chat rail on wide screens; project detail keeps a risk-summary inspector on wide screens.
 
 ## Colors
 
@@ -125,7 +125,7 @@ Use the DSH host font token when available, with the platform sans stack for Chi
 
 ## Layout
 
-The shell is a top bar with three primary destinations, a chat entry, a mobile navigation row, and a scrollable work area. The dashboard prioritizes attention items, then quality summary, then active projects and activity, with a live DSH chat rail on wide screens only. The dashboard shows scope on every metric and separates required actions from DSH suggestions. The board shows six stages; on tablets and side-panel widths it becomes horizontally scrollable, and on phones it stacks as a scrollable list with non-empty stages kept compact. Calendar supports month, week, and day views; below 1180px the full month flows with the page so it is never clipped. Project detail shows four KPI cards before the action queue, uses horizontal section tabs, and keeps one visible primary action plus an overflow menu; the risk-summary inspector collapses below 1280px. Skills are recommended in the 用例设计 stage inside 需求与用例, with the full catalog demoted to Settings.
+The shell is a top bar with four primary destinations, a chat entry, a compact search icon, a mobile navigation row, and a scrollable work area. The dashboard prioritizes attention items, then quality summary, then active projects and activity, with a live DSH chat rail on wide screens only. The dashboard shows scope on every metric and separates required actions from DSH suggestions. The board shows six stages; on tablets and side-panel widths it becomes horizontally scrollable, and on phones it stacks as a scrollable list with non-empty stages kept compact. Calendar supports month, week, and day views; below 1180px the full month flows with the page so it is never clipped. Project detail shows four KPI cards before the action queue, uses horizontal section tabs, and keeps one visible primary action plus an overflow menu; the risk-summary inspector collapses below 1280px. Skills are recommended in the 用例设计 stage inside 需求与用例, while the full catalog remains a primary destination for management.
 
 Use the spacing scale for consistent rhythm. Page padding is generous enough for scanning, while risk and activity rows stay compact. Primary actions sit near their relevant heading and should not compete with more than one other primary action in the same region.
 
@@ -153,7 +153,7 @@ The theme picker provides light, dark, and system options and states that themes
 - Do keep action labels explicit and pair status color with text.
 - Do preserve the current project and testing stage in the assistant header.
 - Do support keyboard focus, reduced motion, and narrow screens.
-- Do recommend the three most relevant skills inside the stage where they are used, not only in a catalog.
+- Do recommend the three most relevant skills inside the stage where they are used, not only in the catalog.
 - Do give every empty state one visible next action.
 - Don't introduce a new color for every feature.
 - Don't present DSH suggestions as approved test conclusions.

@@ -1246,3 +1246,63 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
   .drawer .detail-sidebar { display: none; }
   .drawer .detail-content { padding: 16px 20px 20px; }
 }
+
+/* search is a compact command-palette trigger, not a field */
+.mobile-search-btn {
+  display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center;
+  border: 1px solid var(--v6-line); border-radius: 8px; background: var(--v6-panel); color: var(--v6-muted);
+}
+.mobile-search-btn:hover { color: var(--v6-blue); border-color: var(--v6-blue); }
+@media (max-width: 960px) { .mobile-search-btn { width: 36px; height: 36px; } }
+
+/* --- third pass: mobile preview, compact toolbars, catalog rhythm --- */
+@media (max-width: 1000px) {
+  .drawer { top: 8px; right: 8px; bottom: 8px; width: calc(100% - 16px); border-radius: 12px; }
+  .drawer .case-detail-layout { display: block; }
+  .drawer .detail-sidebar { display: none; }
+  .drawer .detail-content { padding: 14px; }
+  .drawer-meta { font-size: 12px; }
+}
+@media (max-width: 720px) {
+  .drawer .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .drawer-head { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; }
+  .drawer-title-wrap { flex: 1 1 calc(100% - 44px); min-width: 0; }
+  .drawer-title { white-space: normal; }
+  .drawer-head-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .calendar-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+  .calendar-toolbar .month-nav { grid-column: 1; grid-row: 1; }
+  .calendar-toolbar .calendar-date-controls { grid-column: 2; grid-row: 1; width: auto; min-width: 0; justify-content: flex-end; }
+  .calendar-toolbar .calendar-view-switch { grid-column: 1; grid-row: 2; width: 100%; margin: 0; }
+  .calendar-toolbar #btn-add-schedule { grid-column: 2; grid-row: 2; width: auto; white-space: nowrap; }
+  .calendar-date-controls #cal-date-jump { width: 100%; min-width: 0; }
+
+  .skills-toolbar { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 8px; }
+  .skills-search { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .skills-target { display: none; }
+  #btn-skills-refresh { flex: none; width: auto; }
+  .skills-page-head { align-items: flex-start; }
+  .skills-summary { display: none; }
+}
+
+.skill-category-head { justify-content: flex-start; gap: 10px; }
+.skill-category-head > span { margin-left: 0; color: var(--v6-faint); font: 500 12px/1 var(--font-code); }
+
+/* final micro-type + shape cleanup */
+.ai-orb { font-size: 11px; }
+#view-assistant .model-switch { font-size: 11px; }
+#view-assistant .case-sidebar-head span,
+#view-assistant .context-head span:not(.live-dot) { font-size: 11px; }
+.live-dot { font-size: 11px; }
+.card::before { display: none; }
+.top-actions .btn, .settings-toggle, .month-nav button, .square-add,
+.detail-sidebar .tab, .calendar-view-switch { border-radius: 8px; }
+@media (max-width: 720px) {
+  .sample-data-notice { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+  .sample-data-notice > div span { display: none; }
+  .sample-data-notice .btn { flex: none; margin-left: auto; }
+}

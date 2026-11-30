@@ -105,27 +105,26 @@ test('v6 pages do not overflow at desktop, tablet or phone widths', async ({ pag
       const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(overflow, `${name} at ${width}`).toBeLessThanOrEqual(width);
     }
-    // QA Skills is a management page now, reached from Settings.
-    await page.locator('#btn-settings').click();
-    await page.locator('#st-skills').click();
+    // QA Skills is a top-level destination again.
+    await page.locator('[data-view="skills"]:visible, [data-view-jump="skills"]:visible').first().click();
     await page.waitForTimeout(200);
     const skillOverflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
     expect(skillOverflow, `skills at ${width}`).toBeLessThanOrEqual(width);
   }
 });
 
-test('narrow desktop topbar replaces the search field instead of wrapping it', async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 900 });
-  await page.goto('/');
-  await expect(page.locator('#global-search')).toBeHidden();
-  await expect(page.locator('#btn-mobile-search')).toBeVisible();
-
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator('#global-search')).toBeVisible();
-  const styles = await page.evaluate(() => ({
-    span: getComputedStyle(document.querySelector('#global-search span')).whiteSpace,
-    kbd: getComputedStyle(document.querySelector('#global-search kbd')).whiteSpace,
-  }));
-  expect(styles.span).toBe('nowrap');
-  expect(styles.kbd).toBe('nowrap');
+test('the topbar search is a compact command-palette icon at every width', async ({ page }) => {
+  for (const width of [1440, 1200, 1024, 961, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('#global-search')).toHaveCount(0);
+    const search = page.locator('#btn-mobile-search');
+    await expect(search).toBeVisible();
+    const box = await search.boundingBox();
+    expect(box.width).toBeLessThanOrEqual(40);
+    expect(box.height).toBeLessThanOrEqual(40);
+  }
+  await page.locator('#btn-mobile-search').click();
+  await expect(page.locator('#cmd-palette')).toBeVisible();
+  await expect(page.locator('#cmd-input')).toBeFocused();
 });

@@ -4058,9 +4058,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
           <button class="theme-option ${theme === 'system' ? 'active' : ''}" id="st-theme-system" data-theme-option="system" role="radio" aria-checked="${theme === 'system'}" type="button"><span class="theme-option-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><strong>${esc(t('settings.themeSystem'))}</strong><small>${esc(t('settings.themeSystemTip'))}</small></button>
         </div>
       </section>
-      <section class="settings-section settings-skills" aria-labelledby="settings-skills-title">
-        <div class="settings-section-head"><div><h4 id="settings-skills-title">QA Skills</h4><p>${esc(localizedText('技能目录已降级为管理页；用例设计阶段会在项目详情中推荐 3 个技能。', 'The skill catalog is now a management page; the design stage recommends three skills inside a project.'))}</p></div><button class="btn sm" id="st-skills" type="button">${esc(localizedText('打开技能管理', 'Open skill manager'))}</button></div>
-      </section>
       <section class="settings-section" aria-labelledby="settings-presets-title">
         <div class="settings-section-head"><div><h4 id="settings-presets-title">${esc(t('settings.presets'))}</h4><p>${esc(t('settings.presetsTip'))}</p></div></div>
         <dl class="about-grid preset-grid">
@@ -4088,7 +4085,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       applyLang();
       openSettings();
     }));
-    $('#st-skills', modal)?.addEventListener('click', () => { closeModal(); switchView('skills'); });
     $$('[data-theme-option]', modal).forEach((button) => button.addEventListener('click', () => {
       const next = setThemePreference(button.dataset.themeOption);
       $$('[data-theme-option]', modal).forEach((option) => {
@@ -4380,6 +4376,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (skillSearch) skillSearch.placeholder = t('skills.search');
     if (state.view === 'skills') loadSkillCatalog();
     $('#btn-mobile-search')?.setAttribute('aria-label', t('top.search'));
+    if ($('#btn-mobile-search')) {
+      const shortcut = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl+K';
+      $('#btn-mobile-search').title = `${t('top.search')}（${shortcut}）`;
+    }
     const railCapabilities = $('#btn-rail-capabilities');
     if (railCapabilities) { railCapabilities.title = t('chat.capabilities'); railCapabilities.setAttribute('aria-label', t('chat.capabilities')); }
     applyStaticCopy();
@@ -4491,7 +4491,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       } catch (error) { toast(error.message, 'err'); }
       finally { if (button) button.disabled = false; }
     });
-    $('#global-search').addEventListener('click', openCommandPalette);
+    $('#global-search')?.addEventListener('click', openCommandPalette);
     $('#btn-mobile-search')?.addEventListener('click', openCommandPalette);
     $('#btn-case-detail').addEventListener('click', () => { if (state.activeProjectId) openDrawer(state.activeProjectId); });
     $('#btn-case-workspace').addEventListener('click', () => { if (state.activeProjectId) openWorkspace(state.activeProjectId); });

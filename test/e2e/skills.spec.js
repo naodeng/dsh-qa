@@ -3,8 +3,7 @@ import { test, expect } from '../support/e2e-test.js';
 test.describe('QA Skill 安装页', () => {
   async function openSkills(page) {
     await page.goto('/');
-    await page.locator('#btn-settings').click();
-    await page.locator('#st-skills').click();
+    await page.locator('[data-view="skills"]:visible, [data-view-jump="skills"]:visible').first().click();
     await expect(page.locator('#view-skills')).toBeVisible();
     await expect(page.locator('.skill-card').first()).toBeVisible();
   }
