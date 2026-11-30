@@ -96,7 +96,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     detailDefectStatusFilter: 'all', detailDeliveryFocus: 'all',
     traceabilitySearch: '', traceabilityFilter: 'all', traceabilityExpandedRequirements: new Set(), traceabilityExpandedTestcases: new Set(),
     qualitySelectedTaskId: null, qualityTaskSelectionPinned: false,
-    streams: new Map(), evidenceRevisions: new Map(), busy: new Set(), justDragged: false, search: '', caseFilter: 'all', skillFilter: 'all', skillPage: 1, skillShowOther: false, boardFilter: 'all', mobileBoardStage: 'all', actionFilter: 'all', settingsFull: false,
+    streams: new Map(), evidenceRevisions: new Map(), busy: new Set(), justDragged: false, search: '', caseFilter: 'all', skillFilter: 'all', skillPage: 1, skillShowOther: false, skillRequestLang: '', skillReloadRequested: false, boardFilter: 'all', mobileBoardStage: 'all', actionFilter: 'all', settingsFull: false,
     dshEmbedded: location.pathname.startsWith('/api/dsh-qa/workbench'),
     layout: { ...DEFAULT_LAYOUT },
     appInfo: { ...DEFAULT_APP_INFO }, appInfoStatus: 'idle', appInfoRequest: null, releasePage: 1,
@@ -535,8 +535,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     }
   }
   async function loadSkillCatalog({ silent = false } = {}) {
-    if (state.skillLoading || state.skillCatalogRefreshing) return;
     const lang = currentLang();
+    if (state.skillLoading || state.skillCatalogRefreshing) {
+      if (state.skillRequestLang !== lang) state.skillReloadRequested = true;
+      return;
+    }
+    state.skillRequestLang = lang;
     if (silent) state.skillCatalogRefreshing = true;
     else { state.skillLoading = true; renderSkills(); }
     try {
@@ -548,6 +552,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       state.skillCatalogRefreshing = false;
       renderSkills();
       refreshStageSkills();
+      if (state.skillReloadRequested) {
+        state.skillReloadRequested = false;
+        loadSkillCatalog({ silent: true });
+      }
     }
   }
   async function installSkill(name) {
@@ -1197,10 +1205,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function cardHtml(card) {
     const counts = card.counts;
     const mats = (card.latestMaterials || []).slice(0, 2).map((m) => `<div class="card-mat">${FEED_ICON[m.type] || '记'} · ${esc(m.label)}</div>`).join('');
+    const kindLabel = (currentLang() === 'en' ? KIND_EN : KIND_CN)[card.kind] || card.typeLabel;
     const en = currentLang() === 'en';
     const milestoneTone = counts.milestoneOverdue ? ' danger' : counts.milestoneSoon ? ' warn' : '';
     return `<div class="card-top"><div class="card-title">${esc(card.title)}</div>${card.aiActive ? '<span class="ai-chip">AI</span>' : ''}</div>
-      <div class="card-meta">${esc(card.projectKey || t('case.table.project'))} · ${esc(KIND_CN[card.kind] || card.typeLabel)}</div>
+      <div class="card-meta">${esc(card.projectKey || t('case.table.project'))} · ${esc(kindLabel)}</div>
       <div class="card-stats"><span>${en ? 'Req' : '需求'} ${counts.requirements}</span><span>${en ? 'Cases' : '用例'} ${counts.testcases}</span><span class="${milestoneTone.trim()}">${en ? 'Milestones' : '里程碑'} ${counts.milestones}</span><span class="${counts.defectsOpen ? 'danger' : ''}">${en ? 'Defects' : '缺陷'} ${counts.defects}</span></div>
       ${counts.pendingGates ? `<div class="card-flags"><span class="badge gate">${en ? 'Gates' : '待审批'} ${counts.pendingGates}</span></div>` : ''}${mats ? `<div class="card-mats">${mats}</div>` : ''}<div class="card-foot">${fmtTime(card.lastActivityAt)}<button class="card-detail-link" type="button" data-card-preview>${en ? 'Quick preview' : '快速预览'}</button></div>`;
   }
@@ -3677,7 +3686,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         danger: decision === 'reject',
       })) return;
       try {
-        await api(`api/projects/${p.id}/gates/${item.dataset.gateId}/decide`, { method: 'POST', body: { decision, note, decidedBy: p.owner || '' } });
+        await api(`api/projects/${p.id}/gates/${item.dataset.gateId}/decide`, { method: 'POST', body: { decision, note } });
         toast(localizedText('门禁已处理', 'Gate decision recorded'), 'ok');
         await refreshAfterMutation(p.id);
       } catch (error) { toast(error.message, 'err'); }
@@ -4473,7 +4482,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (state.detailProjectId && state.view === 'project-detail') refreshProjectDetail(state.detailProjectId);
     const skillSearch = $('#skills-search');
     if (skillSearch) skillSearch.placeholder = t('skills.search');
-    if (state.skillCatalog.skills?.length) {
+    if (state.skillCatalog.skills?.length || state.skillLoading || state.skillCatalogRefreshing) {
       state.skillCatalogRequested = false;
       loadSkillCatalog({ silent: true });
     }

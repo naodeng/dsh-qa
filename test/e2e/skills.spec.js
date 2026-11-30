@@ -44,6 +44,9 @@ test.describe('QA Skill 安装页', () => {
     await expect(page.locator('#view-skills h1')).toHaveText('QA Skills');
     await expect(page.locator('.skill-category').first()).toContainText('Testing types');
     await expect(page.locator('#skills-count')).toHaveText(String(initialCount));
+    await page.locator('#st-close').click();
+    await page.locator('[data-skill-filter="type"]').click();
+    await expect(page.locator('#skills-clear')).toHaveText('Clear filters');
   });
 
   test('Skill 页面刷新后仍可用且不会重复渲染', async ({ page }) => {
@@ -54,4 +57,18 @@ test.describe('QA Skill 安装页', () => {
     await expect(page.locator('.skill-card')).toHaveCount(initialCount);
     await expect(page.locator('.skill-category').first()).toBeVisible();
   });
+});
+
+
+test('switching language during the first catalog load refetches the active language', async ({ page }) => {
+  await page.route('**/api/skills?*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.locator('[data-view="skills"]').click();
+  await page.locator('#btn-settings').click();
+  await page.locator('[data-settings-lang="en"]').click();
+  await page.locator('#st-close').click();
+  await expect(page.locator('.skill-card h3').first()).toHaveText('Requirements Analysis', { timeout: 6000 });
 });

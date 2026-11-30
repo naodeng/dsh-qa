@@ -568,3 +568,18 @@ test('schedule modal date and type controls share one row height', async ({ page
   expect(heights.date).toBe(40);
   expect(heights.kind).toBe(40);
 });
+
+test('English board cards localize the project kind', async ({ page, request }) => {
+  const created = await request.post('/api/projects', { data: { title: 'English board kind', createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  await page.locator('[data-settings-lang="en"]').click();
+  await page.locator('#st-close').click();
+  await page.locator('.top-nav [data-view="board"]').click();
+  const meta = page.locator('#board .card .card-meta').first();
+  await expect(meta).toContainText(/Test project|Iteration/);
+  await expect(meta).not.toContainText('测试项目');
+  await expect(meta).not.toContainText('迭代');
+});

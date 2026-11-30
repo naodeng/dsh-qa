@@ -308,7 +308,7 @@ async function api(req, res, url, body, hostAdapters, eventBroadcast = broadcast
     g.decidedAt = store.now();
     g.decision = body.decision;
     g.decisionNote = note;
-    g.decidedBy = typeof body.decidedBy === 'string' && body.decidedBy.trim() ? body.decidedBy.trim().slice(0, 80) : (c.owner || '');
+    g.decidedBy = typeof c.owner === 'string' && c.owner.trim() ? c.owner.trim().slice(0, 80) : '';
     store.touch(c); store.persist();
     feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `负责人${body.decision === 'approve' ? '通过' : '驳回'}门禁：${g.title}` });
     emitProject(c.id);

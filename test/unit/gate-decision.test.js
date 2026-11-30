@@ -19,7 +19,7 @@ test.after(async () => {
 });
 
 function pendingProject() {
-  const project = store.createProject({ title: `门禁审批-${Date.now()}-${Math.random()}` });
+  const project = store.createProject({ title: `门禁审批-${Date.now()}-${Math.random()}`, owner: '张测试' });
   project.gates.push({
     id: 'gate_pending',
     kind: 'approval',
@@ -57,12 +57,12 @@ test('approving a gate records the owner note, author, and timestamp', async () 
   const { status, payload } = await decide(project.id, 'gate_pending', {
     decision: 'approve',
     note: 'P0 用例已覆盖幂等与并发，同意进入执行。',
-    decidedBy: '张测试',
+    decidedBy: '冒充审批人',
   });
   assert.equal(status, 200);
   assert.equal(payload.gate.status, 'approved');
   assert.equal(payload.gate.decisionNote, 'P0 用例已覆盖幂等与并发，同意进入执行。');
-  assert.equal(payload.gate.decidedBy, '张测试');
+  assert.equal(payload.gate.decidedBy, '张测试', 'server must use the project owner, not the request body');
   assert.ok(payload.gate.decidedAt);
 
   const stored = store.getProject(project.id).gates.find((gate) => gate.id === 'gate_pending');
