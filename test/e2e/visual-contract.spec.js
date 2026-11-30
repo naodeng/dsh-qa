@@ -552,3 +552,19 @@ test('calendar selected day uses a light outline and the standalone assistant is
   await expect(page.locator('#chat-model option').first()).toHaveText('请从 DSH 打开');
   await expect(page.locator('.model-reminder')).toBeHidden();
 });
+
+test('schedule modal date and type controls share one row height', async ({ page, request }) => {
+  const created = await request.post('/api/projects', { data: { title: '日程表单契约项目', createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '日历排期', exact: true }).first().click();
+  await page.waitForTimeout(250);
+  await page.locator('#btn-add-schedule').click();
+  const heights = await page.evaluate(() => ({
+    date: document.querySelector('#sc-date').getBoundingClientRect().height,
+    kind: document.querySelector('#sc-kind').getBoundingClientRect().height,
+  }));
+  expect(heights.date).toBe(40);
+  expect(heights.kind).toBe(40);
+});

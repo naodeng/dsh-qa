@@ -1854,3 +1854,7 @@ body.board-dragging .empty-col small { display: block; }
 body.dsh-standalone .model-reminder { display: none; }
 .verified-evidence-link { padding: 0; border: 0; background: transparent; color: var(--v6-faint); }
 .skill-card-foot .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* schedule form: date and type controls share one row height */
+.schedule-form .field input, .schedule-form .field select { height: 40px; padding: 0 8px; }
+.schedule-form .field input[type="date"] { line-height: 38px; }

@@ -18,6 +18,7 @@ Scope: visual refinement only. No information architecture, navigation, workflow
 | 10 | Assistant standalone state | The status bar, empty state and composer note repeated the same DSH-open instruction. | The status bar is shortened and the duplicate composer note is hidden in standalone mode. |
 | 11 | QA Skills cards | Install/uninstall actions were text-only. | Added the existing inline SVG download/remove icons; labels and accessible names are unchanged. |
 | 12 | Project detail KPI | Verified evidence used a nested bordered chip. | Reduced it to a compact auxiliary label so the KPI group shares one visual structure. |
+| 13 | New schedule modal | The native date input was taller than the type select on the same row. | Both controls now share a 40px height and one vertical baseline. |
 
 ## Verification
 
@@ -30,10 +31,11 @@ Scope: visual refinement only. No information architecture, navigation, workflow
 - Project-detail verified evidence is a compact auxiliary label, not a nested card.
 - Project radar position reads “第 2 阶段 / 共 6 阶段”.
 - Standalone assistant hides the duplicate composer note and keeps one clear unavailable reason.
+- Schedule modal date and type controls both measure 40px high.
 - Existing visual-contract checks for 18px icons, 12px functional text, 28/32px control heights, page insets, calendar month visibility, 1280px inspector, overflow, focus rings, themes and sticky surfaces remain green.
 - `git diff --check` passes.
 - Unit tests: 319 passed.
-- E2E: 178 passed.
+- E2E: 179 passed.
 
 ## Files
 
