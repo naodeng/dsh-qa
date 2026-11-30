@@ -38,7 +38,6 @@
       <button class="nav-item active" data-view="dashboard" type="button" aria-current="page" aria-label="测试首页" title="测试首页"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-i18n="nav.dashboard">测试首页</span></button>
       <button class="nav-item" data-view="board" type="button" aria-label="项目看板" title="项目看板"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg><span data-i18n="nav.board">项目看板</span></button>
       <button class="nav-item" data-view="calendar" type="button" aria-label="日历排期" title="日历排期"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span data-i18n="nav.calendar">日历排期</span><b id="nav-alert-count" class="nav-count hidden" aria-live="polite">0</b></button>
-      <button class="nav-item" data-view="skills" type="button" aria-label="QA Skills" title="QA Skills"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg><span data-i18n="nav.skills">QA Skills</span></button>
     </nav>
     <button id="global-search" class="global-search" type="button">
       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -63,7 +62,6 @@
     <button class="mobile-nav-item active" data-view-jump="dashboard" type="button" data-mobile-view="dashboard"><span data-i18n="nav.dashboard">测试首页</span></button>
     <button class="mobile-nav-item" data-view-jump="board" type="button" data-mobile-view="board"><span data-i18n="nav.board">项目看板</span></button>
     <button class="mobile-nav-item" data-view-jump="calendar" type="button" data-mobile-view="calendar"><span data-i18n="nav.calendar">日历排期</span></button>
-    <button class="mobile-nav-item" data-view-jump="skills" type="button" data-mobile-view="skills"><span data-i18n="nav.skills">QA Skills</span></button>
     <button class="mobile-nav-item mobile-nav-chat" data-view="assistant" data-view-jump="assistant" type="button" aria-label="DSH 测试对话"><span data-i18n="nav.chatShort">DSH 对话</span></button>
   </nav>
 
@@ -153,6 +151,7 @@
               <button data-skill-filter="installed" type="button" role="tab" aria-selected="false" data-i18n="skills.filterInstalled">已安装</button>
             </div>
             <label class="skills-show-other"><input id="skills-show-other" type="checkbox"/> <span data-i18n="skills.showOther">显示其他 QA Skills</span> <b id="skills-other-count" class="skills-other-count"></b></label>
+            <button id="skills-clear" class="text-btn hidden" type="button">清除筛选</button>
           </div>
           <div id="skills-list" class="skills-list"></div>
           <div id="skills-pagination" class="skills-pagination"></div>
@@ -204,7 +203,7 @@
 
         <button id="context-resizer" class="splitter splitter-context" type="button" role="separator" tabindex="0" aria-label="调整项目雷达宽度" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="420"><span></span></button>
         <aside id="context-panel" class="context-panel">
-          <div class="context-head"><div><b>项目雷达</b><span>随对话实时更新</span></div><button id="btn-collapse-context" class="pane-collapse inline" type="button" title="收起项目雷达" aria-label="收起项目雷达"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button><span class="live-dot">LIVE</span></div>
+          <div class="context-head"><div><b>项目雷达</b><span>随对话实时更新</span></div><button id="btn-collapse-context" class="pane-collapse inline" type="button" title="收起项目雷达" aria-label="收起项目雷达"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button><span class="live-dot" data-i18n="radar.live">实时</span></div>
           <div id="case-radar" class="case-radar"></div>
           <div class="context-section"><div class="context-section-title">材料动态</div><div id="feed" class="feed-list"></div></div>
         </aside>
@@ -227,7 +226,7 @@
         <div class="project-detail-page">
           <div class="project-detail-topbar">
             <div class="project-detail-crumb"><button id="btn-project-detail-back" class="text-btn" type="button" data-i18n="detail.actions.back">← 返回项目看板</button><span aria-hidden="true">/</span><span data-i18n="detail.actions.crumbProject">项目</span><span class="project-detail-crumb-sep" aria-hidden="true">/</span><strong id="project-detail-crumb-title" class="project-detail-crumb-title" data-user-content>项目详情</strong></div>
-            <div class="project-detail-actions"><details id="project-detail-more" class="project-detail-more"><summary class="btn sm" aria-label="更多操作">···</summary><div class="project-detail-menu"><button id="btn-project-detail-chat" class="btn primary sm" type="button" data-i18n="detail.actions.chat">打开 DSH 对话 ↗</button><button id="btn-project-detail-folder" class="btn sm" type="button">项目文件</button><button id="btn-project-detail-edit" class="btn sm" type="button" data-i18n="detail.actions.edit">编辑项目</button><button id="btn-project-detail-settings" class="btn sm" type="button" data-i18n="detail.actions.settings">设置与语言</button><button id="btn-project-detail-delete" class="btn sm danger" type="button" data-i18n="detail.actions.delete">删除项目记录</button></div></details></div>
+            <div class="project-detail-actions"><button id="btn-project-detail-chat-top" class="btn primary sm" type="button" data-i18n="detail.actions.chat">打开 DSH 对话 ↗</button><details id="project-detail-more" class="project-detail-more"><summary class="btn sm" aria-label="更多操作">···</summary><div class="project-detail-menu"><button id="btn-project-detail-chat" class="btn primary sm" type="button" data-i18n="detail.actions.chat">打开 DSH 对话 ↗</button><button id="btn-project-detail-folder" class="btn sm" type="button">项目文件</button><button id="btn-project-detail-edit" class="btn sm" type="button" data-i18n="detail.actions.edit">编辑项目</button><button id="btn-project-detail-settings" class="btn sm" type="button" data-i18n="detail.actions.settings">设置与语言</button><button id="btn-project-detail-delete" class="btn sm danger" type="button" data-i18n="detail.actions.delete">删除项目记录</button></div></details></div>
           </div>
           <div class="project-detail-head">
             <div><div class="project-detail-title-row"><h1 id="project-detail-project-title" data-user-content>项目详情</h1><span id="project-detail-status" class="status-pill" data-user-content>需求分析</span><button id="overview-latest-quality-signal" class="project-quality-signal" type="button"></button></div><p id="project-detail-meta" data-user-content></p></div>

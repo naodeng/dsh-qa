@@ -1,4 +1,4 @@
-import { test, expect } from '../support/e2e-test.js';
+import { test, expect, openProjectActions } from '../support/e2e-test.js';
 
 async function seededProject(request) {
   const response = await request.get('/api/projects');
@@ -240,7 +240,7 @@ test('project action items omit repeated project context and need-action status'
   await expect(actionQueue).not.toContainText(project.title);
   const statuses = await actionQueue.locator('.attention-time').allTextContents();
   expect(statuses).not.toContain('待处理');
-  await expect(actionQueue.locator('.attention-action').first()).toContainText('需要处理');
+  await expect(actionQueue.locator('.attention-action').first()).toContainText(/更新里程碑|去审批|准备里程碑/);
 });
 
 test('compact action items keep blocked and running status on the first row', async ({ page, request }) => {
@@ -306,12 +306,12 @@ test('overview summarizes project signals and links to filtered source sections'
   });
   await openProjectFromBoard(page, project);
 
-  const actionQueuePrecedesMetrics = await page.locator('#project-detail-body').evaluate((body) => {
+  const metricsPrecedeActionQueue = await page.locator('#project-detail-body').evaluate((body) => {
     const queue = body.querySelector('#project-action-queue');
     const metrics = body.querySelector('.overview-metrics');
-    return Boolean(queue && metrics && (queue.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return Boolean(queue && metrics && (metrics.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
-  expect(actionQueuePrecedesMetrics).toBe(true);
+  expect(metricsPrecedeActionQueue).toBe(true);
 
   await expect(page.locator('[data-overview-metric="requirements"]')).toContainText(String(fullProject.requirements.length));
   await expect(page.locator('[data-overview-metric="testcases"]')).toContainText(String(fullProject.testcases.length + 1));
@@ -988,6 +988,7 @@ test('empty records and first-load or stale Action Queue failures stay distinct'
   await page.locator('.card').filter({ hasText: project.title }).click();
   await expect(actionQueue).toHaveAttribute('data-load-state', 'ready');
   failActionQueue = true;
+  await openProjectActions(page);
   await page.getByRole('button', { name: '编辑项目' }).click();
   await page.locator('#ov-save').click();
   await expect(actionQueue).toContainText('上次成功读取');
@@ -1024,6 +1025,7 @@ test('language changes preserve project, task, and defect-authored text', async 
   });
   await openProjectFromBoard(page, project);
   await expect(page.locator('#project-detail-project-title')).toHaveText('支付项目状态');
+  await openProjectActions(page);
   await page.locator('#btn-project-detail-settings').click();
   await page.locator('[data-settings-lang="en"]').click();
   await page.locator('#st-close').click();
@@ -1223,6 +1225,7 @@ test('project action navigation avoids smooth scrolling when reduced motion is e
   await page.locator('[data-action-id="reduced-motion-action"]').click();
   await expect(page.locator('[data-milestone-id="motion-milestone"]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__detailScrollBehavior)).toBe('auto');
+  await openProjectActions(page);
   await page.locator('#btn-project-detail-edit').click();
   await expect(page.locator('#project-overview-extra')).toHaveAttribute('open', '');
   await expect.poll(() => page.evaluate(() => window.__detailScrollBehavior)).toBe('auto');
@@ -1538,4 +1541,18 @@ test('reopening project detail resets its internal scroll position', async ({ pa
   await page.getByRole('button', { name: /返回项目看板/ }).click();
   await page.locator('.card').filter({ hasText: project.title }).click();
   await expect.poll(() => detailView.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test('用例设计阶段在需求与用例顶部推荐三个技能', async ({ page, request }) => {
+  const project = (await (await request.post('/api/projects', { data: { title: `用例设计推荐-${Date.now()}`, createWorkspace: false } })).json()).project;
+  const transition = await request.post(`/api/projects/${project.id}/transition`, { data: { to: 'design' } });
+  expect(transition.ok()).toBe(true);
+  await openProjectFromBoard(page, project);
+  await page.locator('[data-detail-tab="traceability"]').click();
+  const stageSkills = page.locator('.stage-skills');
+  await expect(stageSkills).toContainText('用例设计 · 推荐技能');
+  await expect(stageSkills.locator('.stage-skill')).toHaveCount(3);
+  await expect(stageSkills).toContainText('requirement-to-test');
+  await stageSkills.getByRole('button', { name: '管理 Skills' }).click();
+  await expect(page.locator('#view-skills')).toBeVisible();
 });

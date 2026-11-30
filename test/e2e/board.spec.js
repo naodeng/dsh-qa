@@ -1,4 +1,4 @@
-import { test, expect } from '../support/e2e-test.js';
+import { test, expect, openProjectActions } from '../support/e2e-test.js';
 
 test.describe('项目看板页', () => {
   test('看板页可以访问并显示看板', async ({ page }) => {
@@ -43,6 +43,7 @@ test.describe('项目看板页', () => {
       await page.getByRole('button', { name: '项目看板' }).click();
       await page.locator('.card').filter({ hasText: title }).click();
       await expect(page.locator('#project-detail-body')).toBeVisible();
+      await openProjectActions(page);
       await page.getByRole('button', { name: '编辑项目' }).click();
       await expect(page.locator('#project-overview-extra')).toHaveAttribute('open', '');
 
@@ -121,6 +122,7 @@ test.describe('项目看板页', () => {
     await page.getByRole('button', { name: '项目看板' }).click();
     await page.locator('.card').first().click();
     await expect(page.locator('#project-detail-body')).toBeVisible();
+    await openProjectActions(page);
     await page.getByRole('button', { name: '编辑项目' }).click();
 
     await page.locator('#project-detail-body').getByRole('button', { name: '新建 DSH 对话', exact: true }).click();
@@ -132,4 +134,21 @@ test.describe('项目看板页', () => {
     await modal.getByRole('button', { name: '取消', exact: true }).click();
     await expect(modal).toBeHidden();
   });
+});
+
+test('手机端看板可以滚动到最后一个阶段', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('#mobile-nav [data-view-jump="board"]').click();
+  const boardPage = page.locator('#view-board .board-page');
+  await expect(boardPage).toBeVisible();
+  const geometry = await boardPage.evaluate((element) => ({
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(geometry.overflowY).toBe('auto');
+  expect(geometry.scrollHeight).toBeGreaterThan(geometry.clientHeight);
+  await boardPage.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(page.locator('#view-board .col[data-col="closed"]')).toBeInViewport();
 });

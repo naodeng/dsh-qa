@@ -302,9 +302,13 @@ async function api(req, res, url, body, hostAdapters, eventBroadcast = broadcast
     if (g.kind === 'computed') return fail(res, 400, '计算门禁只能通过例外记录处理');
     if (!['approve', 'reject'].includes(body.decision)) return fail(res, 400, 'decision 必须是 approve 或 reject');
     if (g.status !== 'pending') return fail(res, 400, '该门禁已处理');
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
+    if (body.decision === 'reject' && !note) return fail(res, 400, '驳回需要填写审批意见');
     g.status = body.decision === 'approve' ? 'approved' : 'rejected';
     g.decidedAt = store.now();
     g.decision = body.decision;
+    g.decisionNote = note;
+    g.decidedBy = typeof body.decidedBy === 'string' && body.decidedBy.trim() ? body.decidedBy.trim().slice(0, 80) : (c.owner || '');
     store.touch(c); store.persist();
     feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `负责人${body.decision === 'approve' ? '通过' : '驳回'}门禁：${g.title}` });
     emitProject(c.id);

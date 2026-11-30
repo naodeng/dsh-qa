@@ -4,7 +4,6 @@ const pages = [
   ['dashboard', null],
   ['board', '项目看板'],
   ['calendar', '日历排期'],
-  ['skills', 'QA Skills'],
 ];
 
 test('v6 desktop shell keeps its 1440 layout contract', async ({ page }) => {
@@ -106,6 +105,12 @@ test('v6 pages do not overflow at desktop, tablet or phone widths', async ({ pag
       const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
       expect(overflow, `${name} at ${width}`).toBeLessThanOrEqual(width);
     }
+    // QA Skills is a management page now, reached from Settings.
+    await page.locator('#btn-settings').click();
+    await page.locator('#st-skills').click();
+    await page.waitForTimeout(200);
+    const skillOverflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+    expect(skillOverflow, `skills at ${width}`).toBeLessThanOrEqual(width);
   }
 });
 

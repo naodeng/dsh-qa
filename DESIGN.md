@@ -111,7 +111,7 @@ components:
 
 ## Overview
 
-DSH QA is a local quality control room, not a generic project tracker. The interface should help a test lead answer what is risky, what is due, which project is active, and which decisions still require a human. The shell is a top bar with four primary destinations (dashboard, board, calendar, skills), a mobile navigation row, and a scrollable work area. The dashboard keeps a live DSH chat rail on the right; project detail keeps a contextual inspector on wide screens.
+DSH QA is a local quality control room, not a generic project tracker. The interface should help a test lead answer what is risky, what is due, which project is active, and which decisions still require a human. The primary surface is the DSH side panel (roughly 720–1180px); 1440px is the widest desktop layout and phones stay usable. The shell is a top bar with three primary destinations (dashboard, board, calendar), a chat entry, a mobile navigation row, and a scrollable work area. The QA Skills catalog is a management page reached from Settings rather than a top-level destination; skills are recommended in context during the 用例设计 stage. The dashboard keeps a live DSH chat rail on wide screens; project detail keeps a risk-summary inspector on wide screens.
 
 ## Colors
 
@@ -121,11 +121,11 @@ The workbench supports light, dark, and system themes. Dark mode uses charcoal s
 
 ## Typography
 
-Use the DSH host font token when available, with the platform sans stack for Chinese and English as the standalone fallback. Use the code stack only for code and terminal output. Keep ordinary interface copy at 16px, labels and secondary metadata at 14px, section headings at 18px, and page titles at 28px. Use regular (400) for body copy, medium (500) for controls and secondary emphasis, and semibold (600) for headings and key values. Keep tracking neutral on Chinese text; reserve tight tracking for numeric data. Risk lists, tables, and forms use the same sans family and role-appropriate sizes so long work sessions remain easy to read.
+Use the DSH host font token when available, with the platform sans stack for Chinese and English as the standalone fallback. Use the code stack only for code and terminal output. Keep ordinary interface copy at 14–16px, labels and secondary metadata at 12–14px, section headings at 18px, and page titles at 28px. Functional text must never drop below 12px; month-grid weekdays and compact calendar pills are the only documented 11px exception. Use regular (400) for body copy, medium (500) for controls and secondary emphasis, and semibold (600) for headings and key values. Keep tracking neutral on Chinese text; reserve tight tracking for numeric data. Risk lists, tables, and forms use the same sans family and role-appropriate sizes so long work sessions remain easy to read.
 
 ## Layout
 
-The shell is a top bar with four primary destinations, a mobile navigation row, and a scrollable work area. The dashboard prioritizes attention items, then quality summary, then active projects and activity, with a live DSH chat rail on the right. The board shows six stages; filters switch between all records, test projects, and test iterations. Calendar supports month, week, and day views. Project detail uses horizontal section tabs and a right-side context inspector on wide screens; the inspector collapses below 1280px. At narrow widths project lists, chat context, and radar become drawers or full-page views.
+The shell is a top bar with three primary destinations, a chat entry, a mobile navigation row, and a scrollable work area. The dashboard prioritizes attention items, then quality summary, then active projects and activity, with a live DSH chat rail on wide screens only. The dashboard shows scope on every metric and separates required actions from DSH suggestions. The board shows six stages; on tablets and side-panel widths it becomes horizontally scrollable, and on phones it stacks as a scrollable list with non-empty stages kept compact. Calendar supports month, week, and day views; below 1180px the full month flows with the page so it is never clipped. Project detail shows four KPI cards before the action queue, uses horizontal section tabs, and keeps one visible primary action plus an overflow menu; the risk-summary inspector collapses below 1280px. Skills are recommended in the 用例设计 stage inside 需求与用例, with the full catalog demoted to Settings.
 
 Use the spacing scale for consistent rhythm. Page padding is generous enough for scanning, while risk and activity rows stay compact. Primary actions sit near their relevant heading and should not compete with more than one other primary action in the same region.
 
@@ -139,7 +139,7 @@ Controls use 6–8px radii and panels use 12px radii. Status labels are pills. F
 
 ## Components
 
-Primary buttons are reserved for the main action of a region. Secondary and subtle buttons handle navigation and supporting actions. Status badges use the semantic success, warning, danger, and neutral roles. Toasts must state what happened and what the user can do next when an action fails.
+Primary buttons are reserved for the main action of a region. Secondary and subtle buttons handle navigation and supporting actions. Status badges use the semantic success, warning, danger, and neutral roles. Toasts must state what happened and what the user can do next when an action fails. Triage rows name the actual verb (更新里程碑 / 去审批 / 准备里程碑) and show due-day context; the same deadline is never described as both overdue and upcoming. Gate approval is a decision panel: it records an approver, timestamp, and note, requires a note when rejecting, and states what approval unlocks.
 
 The assistant distinguishes user messages, DSH analysis, DSH recommendations, and pending human confirmation. The dashboard chat rail supports expand, new conversation, skills/commands, attachments, stop, and project context. The command palette is the global search and jump surface (⌘K / Ctrl K), including pages, actions, and projects. A model suggestion must never look like a final release decision. Empty states explain why the region is empty and provide one next action. Disabled controls explain why they are unavailable.
 
@@ -153,10 +153,13 @@ The theme picker provides light, dark, and system options and states that themes
 - Do keep action labels explicit and pair status color with text.
 - Do preserve the current project and testing stage in the assistant header.
 - Do support keyboard focus, reduced motion, and narrow screens.
+- Do recommend the three most relevant skills inside the stage where they are used, not only in a catalog.
+- Do give every empty state one visible next action.
 - Don't introduce a new color for every feature.
 - Don't present DSH suggestions as approved test conclusions.
 - Don't change navigation or workflow semantics when switching themes.
 - Don't use large decorative gradients, oversized icons, or dense unexplained metric grids.
+- Don't ship functional text below 12px, or hide a destructive action in the primary header row.
 
 ## Implementation Layer
 

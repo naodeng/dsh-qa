@@ -1,4 +1,4 @@
-import { test, expect } from '../support/e2e-test.js';
+import { test, expect, openProjectActions } from '../support/e2e-test.js';
 
 async function createHostFixture(page, title) {
   const projectResponse = await page.request.post('/api/projects', { data: { title, createWorkspace: false } });
@@ -125,6 +125,7 @@ test('Action Queue receives a missing Host adapter result without a page reload'
   expect(attemptItems).toHaveLength(1);
   expect(attemptItems[0].source.id).toBe(retried.testRun.id);
 
+  await openProjectActions(page);
   await page.locator('#btn-project-detail-settings').click();
   await page.getByRole('button', { name: 'English' }).click();
   await page.getByRole('button', { name: 'Done' }).click();

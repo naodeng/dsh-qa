@@ -1,4 +1,4 @@
-import { test, expect } from '../support/e2e-test.js';
+import { test, expect, openProjectActions } from '../support/e2e-test.js';
 
 async function answerWorkbenchInput(page, value) {
   const modal = page.locator('#modal-root .modal');
@@ -36,6 +36,7 @@ test('质量证据与回归工作台提供空状态、创建流程和双语界�
   await expect(page.getByRole('heading', { name: '质量证据' })).toBeVisible();
   await expect(page.locator('#detail-delivery-evidence')).toContainText('暂无证据包');
 
+  await openProjectActions(page);
   await page.locator('#btn-project-detail-settings').click();
   await page.locator('[data-settings-lang="en"]').click();
   await page.locator('#st-close').click();

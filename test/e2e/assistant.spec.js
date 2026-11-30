@@ -17,7 +17,7 @@ test.describe('DSH 测试对话页', () => {
   test('项目雷达的实时状态徽标文字保持可见', async ({ page }) => {
     await page.goto('/');
     const liveBadge = page.locator('#context-panel .live-dot');
-    await expect(liveBadge).toHaveText('LIVE');
+    await expect(liveBadge).toHaveText('实时');
 
     const colors = await liveBadge.evaluate((element) => {
       const style = getComputedStyle(element);

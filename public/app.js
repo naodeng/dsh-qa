@@ -428,6 +428,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (!list) return;
     const categoryOrder = { type: 0, workflow: 1, plus: 2, 'dsh-installed': 3 };
     const skills = [...(state.skillCatalog.skills || [])].sort((a, b) => (categoryOrder[a.categoryId] ?? 99) - (categoryOrder[b.categoryId] ?? 99));
+    if (!skills.length && state.skillLoading) {
+      $('#skills-count').textContent = '…';
+      list.innerHTML = `<div class="skills-empty"><span class="skills-empty-mark">${SKILL_ICON}</span><h2>${esc(localizedText('正在加载技能目录', 'Loading the skill catalog'))}</h2><p>${esc(localizedText('正在读取 QA Skills 目录与本地安装状态。', 'Reading the QA Skills catalog and local install state.'))}</p></div>`;
+      return;
+    }
     const showOther = Boolean(state.skillShowOther);
     const defaultSkills = showOther ? skills : skills.filter((skill) => !(skill.installedOnly || skill.availableInRepository === false));
     $('#skills-count').textContent = defaultSkills.length;
@@ -459,16 +464,17 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const action = skill.installed
         ? `<button class="btn subtle sm skill-uninstall" type="button" data-uninstall-skill="${esc(skill.name)}" ${state.uninstallingSkill === skill.name ? 'disabled' : ''}>${state.uninstallingSkill === skill.name ? esc(t('skills.uninstalling')) : esc(t('skills.uninstall'))}</button>`
         : skill.availableInRepository !== true
-          ? `<button class="btn primary sm skill-install" type="button" disabled>${esc(t('skills.unavailableInstall'))}</button>`
+          ? `<span class="skill-unavailable" title="${esc(localizedText('Skill 仓库暂时不可用；可先浏览官网目录。', 'The skill repository is unavailable; browse the website catalog meanwhile.'))}">${esc(t('skills.unavailableInstall'))}</span>`
           : `<button class="btn primary sm skill-install" type="button" data-skill-name="${esc(skill.name)}" ${state.installingSkill === skill.name ? 'disabled' : ''}>${state.installingSkill === skill.name ? esc(t('skills.installing')) : esc(t('skills.install'))}</button>`;
       return `<article class="skill-card"><div class="skill-card-head"><span class="skill-mark">${SKILL_ICON}</span><div><h3>${esc(skill.title)}</h3><code>${esc(skill.name)}</code></div></div><p>${esc(skill.description)}</p><div class="skill-card-foot"><span>${esc(skill.category)}</span><a class="skill-detail" href="${esc(skill.siteUrl)}" target="_blank" rel="noreferrer">${esc(t('skills.details'))} →</a>${action}</div></article>`;
     };
-    const pageSize = 9;
+    const pageSize = 24;
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     state.skillPage = Math.min(Math.max(1, state.skillPage || 1), totalPages);
     const pageStart = (state.skillPage - 1) * pageSize;
     const pageSkills = filtered.slice(pageStart, pageStart + pageSize);
     const hasFilter = Boolean(query) || source !== 'all';
+    $('#skills-clear')?.classList.toggle('hidden', !hasFilter);
     const unavailable = Boolean(state.skillCatalog.catalogUnavailable);
     const websiteUnavailable = Boolean(state.skillCatalog.websiteUnavailable);
     const repositoryUnavailable = Boolean(state.skillCatalog.repositoryUnavailable);
@@ -479,7 +485,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const catalog = pageSkills.length ? state.skillCatalog.categories.map((category) => {
       const rows = pageSkills.filter((skill) => skill.categoryId === category.id);
       if (!rows.length) return '';
-      return `<section class="skill-category"><div class="skill-category-head"><h2>${esc(category[currentLang()] || category.en)}</h2><span>${rows.length}</span></div><div class="skill-grid">${rows.map(renderCard).join('')}</div></section>`;
+      const categoryTotal = filtered.filter((skill) => skill.categoryId === category.id).length;
+      return `<section class="skill-category"><div class="skill-category-head"><h2>${esc(category[currentLang()] || category.en)}</h2><span>${categoryTotal}</span></div><div class="skill-grid">${rows.map(renderCard).join('')}</div></section>`;
     }).join('') : emptyMarkup;
     const notice = unavailable
       ? repositoryUnavailable && !websiteUnavailable ? t('skills.repositoryUnavailable')
@@ -512,11 +519,14 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   async function loadSkillCatalog() {
     const lang = currentLang();
+    state.skillLoading = true;
+    renderSkills();
     try {
       state.skillCatalog = await api(`api/skills?lang=${lang}`);
-      renderSkills();
     } catch {
       state.skillCatalog = { ...state.skillCatalog, catalogUnavailable: true, websiteUnavailable: true, repositoryUnavailable: true };
+    } finally {
+      state.skillLoading = false;
       renderSkills();
     }
   }
@@ -667,10 +677,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function renderMetrics() {
     const s = state.stats || {};
     const metrics = [
-      [t('metric.activeProjects'), s.activeProjects ?? 0, t('metric.total', { n: s.totalProjects ?? 0 }), 'blue', '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/><path d="M4 7V5h6l2 2"/></svg>'],
-      [t('metric.dueSoon'), s.dueSoonMilestones ?? 0, t('metric.dueSoonTip'), 'amber', '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>'],
-      [t('metric.overdue'), s.overdueMilestones ?? 0, s.overdueMilestones ? t('metric.overdueTip') : t('metric.overdueClean'), 'red', '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>'],
-      [t('metric.openDefects'), s.openDefects ?? 0, (s.openDefects ?? 0) ? t('metric.openDefectsTip') : t('metric.openDefectsClean'), (s.openDefects ?? 0) ? 'amber' : 'teal', '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>'],
+      [t('metric.activeProjects'), s.activeProjects ?? 0, (s.totalProjects ?? 0) > (s.activeProjects ?? 0) ? localizedText(`另有 ${s.totalProjects - s.activeProjects} 个已归档`, `${s.totalProjects - s.activeProjects} archived`) : localizedText('全部工作空间', 'All workspaces'), 'blue', '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/><path d="M4 7V5h6l2 2"/></svg>'],
+      [t('metric.dueSoon'), s.dueSoonMilestones ?? 0, localizedText('未来 7 天', 'Next 7 days'), 'amber', '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>'],
+      [t('metric.overdue'), s.overdueMilestones ?? 0, (s.overdueMilestones ?? 0) ? localizedText('全部项目累计', 'All projects') : t('metric.overdueClean'), 'red', '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>'],
+      [t('metric.openDefects'), s.openDefects ?? 0, (s.openDefects ?? 0) ? localizedText('未关闭 · 待处理', 'Open · awaiting fix') : t('metric.openDefectsClean'), (s.openDefects ?? 0) ? 'amber' : 'teal', '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>'],
     ];
     $('#metric-cards').innerHTML = metrics.map(([label, value, note, color, icon]) => `
       <div class="metric-card"><div class="metric-copy"><small>${label}</small><strong>${value}</strong><em>${note}</em></div><span class="metric-icon ${color}">${icon}</span></div>`).join('');
@@ -699,15 +709,41 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       ? t('action.reason.default')
       : t(`action.reason.${item.reasonCode}`, item.reasonArgs || {});
   }
-  function actionItemMarkup(item, { compact = false } = {}) {
+  function actionDays(item) {
+    if (!item?.dueAt) return null;
+    const due = new Date(item.dueAt);
+    if (Number.isNaN(due.getTime())) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+    return Math.round((dueDay - today) / 86_400_000);
+  }
+  function actionDueChip(item) {
+    const days = actionDays(item);
+    if (days == null) return '';
+    if (days < 0) return `<span class="attention-due danger">${esc(localizedText(`逾期 ${-days} 天`, `${-days}d overdue`))}</span>`;
+    if (days === 0) return `<span class="attention-due warn">${esc(localizedText('今天到期', 'Due today'))}</span>`;
+    if (days <= 7) return `<span class="attention-due warn">${esc(localizedText(`${days} 天后到期`, `Due in ${days}d`))}</span>`;
+    return '';
+  }
+  function actionVerb(item) {
+    if (!item.actionRequired) return localizedText('监控中', 'Monitoring');
+    if (String(item.kind).startsWith('gate_')) return localizedText('去审批', 'Review gate');
+    if (item.kind === 'milestone_overdue') return localizedText('更新里程碑', 'Update milestone');
+    if (item.kind === 'milestone_due') return localizedText('准备里程碑', 'Prepare milestone');
+    if (item.kind === 'workflow') return localizedText('在对话中继续', 'Continue in chat');
+    if (String(item.kind).startsWith('run_')) return localizedText('查看运行', 'View run');
+    return localizedText('查看记录', 'Open record');
+  }
+  function actionItemMarkup(item, { compact = false, showProject = true } = {}) {
     const severity = actionPriorityClass(item);
     const status = actionStatusLabel(item.status);
     const showStatus = item.status === 'blocked' || item.status === 'in_progress' || !item.actionRequired;
     const statusClass = compact && showStatus ? ' has-status' : '';
+    const projectPart = !compact && showProject ? `<span class="attention-project">${esc(item.projectTitle)} · </span>` : '';
     return `<button class="attention-item action-item ${severity}${compact ? ' compact' : ''}${statusClass}" data-action-id="${esc(item.id)}" type="button">
       <span class="attention-mark">${tinyIcon(item.kind.startsWith('gate_') ? 'gate' : item.kind.startsWith('milestone_') ? 'milestone' : 'workflow')}</span>
-      <div class="action-copy"><div class="attention-title">${esc(actionTitle(item))}</div><div class="attention-meta">${compact ? '' : `${esc(item.projectTitle)} · `}${esc(actionReason(item))}</div></div>
-      <span class="attention-action">${item.actionRequired ? esc(t('action.needsAction')) : esc(t('action.monitoring'))}</span>
+      <div class="action-copy"><div class="attention-title">${esc(actionTitle(item))}${actionDueChip(item)}</div><div class="attention-meta">${projectPart}${esc(actionReason(item))}</div></div>
+      <span class="attention-action">${esc(actionVerb(item))}</span>
       ${showStatus ? `<span class="attention-time">${esc(status)}</span>` : ''}
     </button>`;
   }
@@ -799,13 +835,18 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       return;
     }
     const queue = state.actionFilter === 'overdue' ? state.actionQueue.filter((item) => actionPriorityClass(item) === 'danger') : state.actionQueue;
-    const items = queue.slice(0, 5);
+    const required = queue.filter((item) => item.kind !== 'workflow').slice(0, 5);
+    const suggestions = queue.filter((item) => item.kind === 'workflow').slice(0, Math.max(0, 5 - required.length));
     const errorNotice = state.actionQueueError
       ? `<div class="action-queue-error" role="alert">${esc(t('action.queueStale'))}</div>`
       : '';
-    const content = state.actionQueueError && !items.length
+    const requiredMarkup = required.map((item, index) => actionItemMarkup(item, { showProject: index === 0 || required[index - 1]?.projectId !== item.projectId })).join('');
+    const suggestionMarkup = suggestions.length
+      ? `<div class="action-suggestions"><div class="action-suggestions-head"><b>${esc(localizedText('DSH 建议', 'DSH suggestions'))}</b><span>${esc(localizedText('有助推进，不阻塞发布', 'Helpful, not blocking'))}</span></div>${suggestions.map((item) => actionItemMarkup(item, { compact: true })).join('')}</div>`
+      : '';
+    const content = state.actionQueueError && !required.length && !suggestions.length
       ? emptyHtml(t('action.queueUnavailable'))
-      : items.length ? items.map((item) => actionItemMarkup(item)).join('') : emptyHtml(t('action.empty'));
+      : required.length || suggestions.length ? `${requiredMarkup}${suggestionMarkup}` : emptyHtml(t('action.empty'));
     list.innerHTML = `${errorNotice}${content}`;
     $$('.action-item', list).forEach((el) => el.addEventListener('click', () => openActionItem(state.actionQueue.find((item) => item.id === el.dataset.actionId))));
     const alertCount = state.actionQueue.filter((item) => item.actionRequired).length;
@@ -828,7 +869,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <div class="case-main"><b>${esc(card.title)}</b><span>${esc(card.projectKey || card.typeLabel || t('case.table.project'))}</span></div>
         <span class="stage-pill">${esc(column?.title || card.status)}</span>
         <span class="risk-badges">${risk}<span class="risk-badge">${t('case.table.risk').split(' / ')[1] || 'Cases'} ${card.counts.testcases}</span></span>
-        <span class="last-active">${fmtTime(card.lastActivityAt)}<button class="row-detail-link" data-project-context type="button">${currentLang() === 'en' ? 'Chat context' : '设为对话上下文'}</button><button class="row-detail-link" data-project-preview type="button">${currentLang() === 'en' ? 'Quick preview' : '快速预览'}</button></span>
+        <span class="last-active"><time datetime="${esc(card.lastActivityAt || '')}">${fmtTime(card.lastActivityAt)}</time><button class="row-detail-link" data-project-context type="button">${currentLang() === 'en' ? 'Chat context' : '设为对话上下文'}</button></span>
       </div>`;
     }).join('') : emptyHtml(t('caseList.empty'));
     $$('.case-overview-row', $('#dashboard-cases')).forEach((el) => {
@@ -839,7 +880,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       el.addEventListener('keydown', (event) => { if (event.target === el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); el.click(); } });
     });
     $$('[data-project-context]', $('#dashboard-cases')).forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); setDashboardChatContext(button.closest('[data-project-id]').dataset.projectId); }));
-    $$('[data-project-preview]', $('#dashboard-cases')).forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); openDrawer(button.closest('[data-project-id]').dataset.projectId); }));
   }
   function renderAiSummary() {
     const cards = sortedCards();
@@ -856,8 +896,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       : t('ai.noteStandalone');
   }
   function renderDashboardFeed() {
-    $('#dashboard-feed').innerHTML = state.feed.slice(0, 6).map((entry) => `
-      <div class="activity-item"><span class="activity-icon">${FEED_ICON[entry.type] || '记'}</span><div class="activity-copy"><b>${esc(entry.label)}</b><span>${esc(entry.projectTitle || t('panel.activity'))}</span></div><span class="activity-time">${fmtTime(entry.ts)}</span></div>`).join('') || emptyHtml(t('activity.empty'));
+    const entries = state.feed.slice(0, 6);
+    $('#dashboard-feed').innerHTML = entries.length ? entries.map((entry) => `
+      <div class="activity-item"><span class="activity-icon">${FEED_ICON[entry.type] || '记'}</span><div class="activity-copy"><b>${esc(entry.label)}</b><span>${esc(entry.projectTitle || t('panel.activity'))}</span></div><span class="activity-time">${fmtTime(entry.ts)}</span></div>`).join('') : `<div class="empty-state-action"><b>${esc(localizedText('还没有工作台动态', 'No workbench activity yet'))}</b><span>${esc(localizedText('新建项目或从 DSH 对话开始，测试材料和操作留痕会出现在这里。', 'Create a project or start a DSH chat; test materials and actions will appear here.'))}</span><button class="btn sm" type="button" data-empty-new>${esc(localizedText('新建项目', 'New project'))}</button></div>`;
+    $('#dashboard-feed [data-empty-new]')?.addEventListener('click', () => openNewProject('project'));
   }
   function renderDashboard() {
     const now = new Date();
@@ -940,7 +982,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const dayItems = itemsOn(iso);
       const events = dayItems.slice(0, limit).map((item) => {
         const danger = item.type === 'milestone' && item.state?.overdue && !item.done;
-        return `<button class="day-event ${item.type === 'milestone' ? 'deadline' : ''} ${danger ? 'danger' : ''}" data-project-id="${item.projectId}" type="button" title="${esc(item.projectTitle)} · ${esc(item.title)}">${esc(item.title)}</button>`;
+        return `<button class="day-event ${item.type === 'milestone' ? 'deadline' : ''} ${danger ? 'danger' : ''}" data-project-id="${item.projectId}" type="button" title="${esc(item.projectTitle)} · ${esc(item.title)}${danger ? ` · ${localizedText('逾期', 'overdue')}` : ''}" aria-label="${esc(item.title)}${danger ? `，${localizedText('逾期', 'overdue')}` : ''}">${esc(item.title)}</button>`;
       }).join('');
       const more = dayItems.length > limit ? `<span class="day-more">${currentLang() === 'en' ? `${dayItems.length - limit} more` : `另有 ${dayItems.length - limit} 项`}</span>` : '';
       const focusable = iso === state.selectedDate ? ' tabindex="0"' : ' tabindex="-1"';
@@ -1165,7 +1207,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const count = [...state.cards.values()].filter((card) => card.status === column.id && ((state.boardFilter || 'all') === 'all' || card.kind === state.boardFilter)).length;
       const label = $(`.col[data-col="${column.id}"] .col-count`);
       if (label) label.textContent = count;
-      if (container && !count) container.innerHTML = `<div class="empty-col"><span>${t('board.empty')}</span><small>${t('board.emptyHint')}</small></div>`;
+      const columnEl = $(`.col[data-col="${column.id}"]`);
+      if (columnEl) columnEl.dataset.empty = count ? 'false' : 'true';
+      if (container && !count) {
+        container.innerHTML = `<div class="empty-col"><span>${t('board.empty')}</span><small>${esc(localizedText('拖动卡片到这里', 'Drag a card here'))}</small></div>`;
+      }
     });
   }
   function bindDnD() {
@@ -2003,7 +2049,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function renderProjectRadar(p) {
     const { counts, columnIndex, policy } = projectRadarSummary(p);
-    $('#case-radar').innerHTML = `<div class="radar-stage"><small>${t('radar.stage')}</small><b>${esc(columnOf(p)?.title || p.status)}</b><div class="stage-track">${state.columns.map((column, index) => `<i class="${index <= columnIndex ? 'done' : ''}"></i>`).join('')}</div></div>
+    $('#case-radar').innerHTML = `<div class="radar-stage"><small>${t('radar.stage')}</small><b>${esc(columnOf(p)?.title || p.status)}</b><div class="stage-track">${state.columns.map((column, index) => `<i class="${index <= columnIndex ? 'done' : ''}"></i>`).join('')}</div><small class="stage-position">${columnIndex + 1} / ${state.columns.length}</small></div>
       <div class="radar-grid"><div class="radar-stat"><b>${counts.requirements}</b><span>${t('radar.req')}</span></div><div class="radar-stat"><b>${counts.testcases}</b><span>${t('radar.tc')}</span></div><div class="radar-stat"><b>${counts.defects}</b><span>${t('radar.defect')}</span></div><div class="radar-stat"><b>${counts.milestones}</b><span>${t('radar.ms')}</span></div></div>
       <div class="assistant-policy-card"><b>${policy.enabled === false ? t('chat.mode.off') : langModeCN(policy.mode)}</b>${policy.enabled === false ? t('chat.mode.offTip') : langModeDesc(policy.mode)}<br/>${t('radar.reminder')}：${policy.reminders === 'off' ? t('radar.reminderOff') : policy.reminders === 'milestones' ? t('radar.reminderMs') : t('radar.reminderAll')}</div>`;
   }
@@ -2317,21 +2363,50 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const el = $('#project-inspector');
     if (!el) return;
     if (!p) { el.innerHTML = ''; return; }
-    const counts = {
-      requirements: p.requirements?.length || 0,
-      testcases: p.testcases?.length || 0,
-      defects: p.defects?.length || 0,
-      milestones: p.milestones?.length || 0,
-    };
-    const { value: gateValue, note: gateNote } = projectGateMetric(p);
     const en = currentLang() === 'en';
     const empty = en ? 'Not set' : '未填写';
-    el.innerHTML = `<div class="pi-head"><span>${en ? 'Project context' : '项目上下文'}</span><b>${esc(p.title || '')}</b><code>${esc(p.projectKey || '')}</code></div>
-      <div class="pi-metrics"><div><b>${counts.requirements}</b><span>${en ? 'Requirements' : '需求'}</span></div><div><b>${counts.testcases}</b><span>${en ? 'Cases' : '用例'}</span></div><div><b>${counts.defects}</b><span>${en ? 'Defects' : '缺陷'}</span></div><div><b>${counts.milestones}</b><span>${en ? 'Milestones' : '里程碑'}</span></div></div>
+    const todayIso = localDate(new Date());
+    const openMilestones = (p.milestones || []).filter((item) => !item.done && item.dueDate);
+    const overdueMilestones = openMilestones.filter((item) => String(item.dueDate) < todayIso);
+    const pendingGates = (p.gates || []).filter((gate) => gate.kind !== 'computed' && gate.status === 'pending');
+    const openDefects = (p.defects || []).filter(isActiveProjectDefect);
+    const highDefects = openDefects.filter((item) => ['critical', 'major'].includes(item.severity));
+    const { value: gateValue, note: gateNote } = projectGateMetric(p);
+    const riskRows = [
+      {
+        tab: 'activity',
+        label: en ? 'Overdue milestones' : '逾期里程碑',
+        value: overdueMilestones.length,
+        note: overdueMilestones.length
+          ? (en ? `Closest: ${overdueMilestones[0].title}` : `最紧：${overdueMilestones[0].title}`)
+          : (en ? 'None overdue' : '没有逾期'),
+        tone: overdueMilestones.length ? 'danger' : '',
+      },
+      {
+        tab: 'delivery',
+        label: en ? 'Pending approvals' : '待审批门禁',
+        value: pendingGates.length,
+        note: pendingGates.length
+          ? (en ? 'Owner decision required' : '需要负责人确认')
+          : (en ? 'Nothing waiting' : '没有待批'),
+        tone: pendingGates.length ? 'warn' : '',
+      },
+      {
+        tab: 'defectsRisks',
+        label: en ? 'Open defects' : '未关闭缺陷',
+        value: openDefects.length,
+        note: highDefects.length
+          ? (en ? `${highDefects.length} high priority` : `${highDefects.length} 项高优先级`)
+          : (en ? 'No high priority' : '无高优先级'),
+        tone: highDefects.length ? 'danger' : '',
+      },
+    ].map((row) => `<button class="pi-risk ${row.tone}" type="button" data-inspector-go="${row.tab}"><span>${esc(row.label)}</span><b>${row.value}</b><em>${esc(row.note)}</em></button>`).join('');
+    el.innerHTML = `<div class="pi-head"><span>${en ? 'Project context' : '项目上下文'}</span><b>${en ? 'Risk summary' : '风险摘要'}</b><small>${esc(projectStageLabel(p.status))} · ${esc(p.owner || empty)}</small></div>
+      <div class="pi-risks">${riskRows}</div>
       <div class="pi-row"><span>${en ? 'Delivery gate' : '交付门禁'}</span><b>${esc(gateValue)}</b><small>${esc(gateNote)}</small></div>
-      <div class="pi-row"><span>${en ? 'Test stage' : '测试阶段'}</span><b>${esc(projectStageLabel(p.status))}</b></div>
       <div class="pi-row"><span>${en ? 'Owner / product' : '负责人 / 产品'}</span><b>${esc(p.owner || empty)} · ${esc(p.product || empty)}</b></div>
       <div class="pi-actions"><button class="btn sm" type="button" data-pi-chat>${en ? 'Open DSH chat' : '打开 DSH 对话'}</button><button class="btn sm" type="button" data-pi-policy>${en ? 'Adjust assistance' : '调整辅助策略'}</button></div>`;
+    $$('[data-inspector-go]', el).forEach((button) => button.addEventListener('click', () => navigateProjectDetail(button.dataset.inspectorGo)));
     $('[data-pi-chat]', el)?.addEventListener('click', () => openProject(p.id));
     $('[data-pi-policy]', el)?.addEventListener('click', () => openAssistantPolicy(p));
   }
@@ -2418,7 +2493,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     } : {};
     tabs.innerHTML = DETAIL_SECTIONS.map(([key, label, icon]) => {
       const count = counts[key];
-      return `<button class="tab ${state.detailTab === key ? 'active' : ''}" data-detail-tab="${key}" type="button"${state.detailTab === key ? ' aria-current="page"' : ''}><span class="tab-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span>${count != null ? `<span class="tab-count">${count}</span>` : ''}</button>`;
+      return `<button class="tab ${state.detailTab === key ? 'active' : ''}" data-detail-tab="${key}" type="button"${state.detailTab === key ? ' aria-current="page"' : ''}><span class="tab-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span>${count > 0 ? `<span class="tab-count">${count}</span>` : ''}</button>`;
     }).join('');
     tabs.scrollLeft = previousScrollLeft;
     if (window.matchMedia('(max-width: 767px)').matches) {
@@ -2489,7 +2564,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const suggestion = visible[0];
     const otherActions = visible.slice(1);
     const emptyMessage = state.detailActionQueueError ? t('detail.actionQueue.staleEmpty') : t('detail.actionQueue.empty');
-    section.innerHTML = `<div class="detail-card-head"><div><h3 id="project-action-queue-title">${localizedText('建议下一步', 'Suggested next step')}</h3><p>${localizedText('根据当前项目状态，优先处理最需要关注的一项。', 'Start with the item that needs attention most.')}</p></div>${items.length ? `<span class="card-counter">${items.length}</span>` : ''}</div>
+    section.innerHTML = `<div class="detail-card-head"><div><h3 id="project-action-queue-title">${localizedText('建议下一步', 'Suggested next step')}</h3><p>${localizedText('根据当前项目状态，优先处理最需要关注的一项。', 'Start with the item that needs attention most.')}</p></div>${items.length ? `<span class="card-counter">${items.length} ${localizedText('项', 'items')}</span>` : ''}</div>
       ${state.detailActionQueueError ? `<div class="action-queue-error" role="alert">${esc(t('detail.actionQueue.stale'))} <button class="btn sm" type="button" data-action-queue-retry>${esc(t('detail.actionQueue.retry'))}</button></div>` : ''}
       ${suggestion ? `<div class="overview-next-step"><span class="overview-next-step-label">${localizedText('优先处理', 'Priority')}</span>${actionItemMarkup(suggestion, { compact: true })}</div>` : `<div class="detail-action-empty">${esc(emptyMessage)}</div>`}
       ${otherActions.length ? `<div class="overview-other-actions"><h4>${localizedText('其他待处理事项', 'Other open actions')} <span>${otherActions.length}</span></h4><div class="detail-action-list">${otherActions.map((item) => actionItemMarkup(item, { compact: true })).join('')}</div></div>` : ''}
@@ -2513,11 +2588,26 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     qualitySignal.onclick = () => navigateProjectDetail(latestSignalTarget, { scrollTarget: qualitySignal.dataset.overviewScrollTarget });
     const milestoneLink = $('#overview-upcoming-milestone');
     if (!milestoneLink) return;
-    const nearestMilestone = (p.milestones || []).filter((item) => !item.done)
-      .sort((left, right) => String(left.dueDate || '').localeCompare(String(right.dueDate || '')))[0];
-    milestoneLink.innerHTML = nearestMilestone
-      ? `${localizedText('临近里程碑', 'Next milestone')}：<span data-user-content>${esc(nearestMilestone.title)}</span>${nearestMilestone.dueDate ? ` · <span data-user-content>${esc(nearestMilestone.dueDate)}</span>` : ''}`
-      : localizedText('暂无临近里程碑', 'No upcoming milestone');
+    const todayIso = localDate(new Date());
+    const openMilestones = (p.milestones || []).filter((item) => !item.done && item.dueDate);
+    const upcomingMilestone = openMilestones
+      .filter((item) => String(item.dueDate) >= todayIso)
+      .sort((left, right) => String(left.dueDate).localeCompare(String(right.dueDate)))[0];
+    const overdueMilestone = openMilestones
+      .filter((item) => String(item.dueDate) < todayIso)
+      .sort((left, right) => String(right.dueDate).localeCompare(String(left.dueDate)))[0];
+    const milestoneLabel = (() => {
+      if (upcomingMilestone) {
+        const days = Math.max(0, Math.round((new Date(`${upcomingMilestone.dueDate}T00:00:00`) - new Date(`${todayIso}T00:00:00`)) / 86_400_000));
+        return `${localizedText('临近里程碑', 'Next milestone')}：<span data-user-content>${esc(upcomingMilestone.title)}</span> · <span data-user-content>${esc(days === 0 ? localizedText('今天到期', 'due today') : localizedText(`${days} 天后`, `in ${days}d`))}</span>`;
+      }
+      if (overdueMilestone) {
+        const days = Math.round((new Date(`${todayIso}T00:00:00`) - new Date(`${overdueMilestone.dueDate}T00:00:00`)) / 86_400_000);
+        return `<span class="milestone-overdue">${localizedText('里程碑已逾期', 'Milestone overdue')}：<span data-user-content>${esc(overdueMilestone.title)}</span> · ${localizedText(`逾期 ${days} 天`, `${days}d overdue`)}</span>`;
+      }
+      return localizedText('暂无未来里程碑', 'No upcoming milestone');
+    })();
+    milestoneLink.innerHTML = milestoneLabel;
     milestoneLink.onclick = () => navigateProjectDetail('activity', { scrollTarget: '#detail-activity-schedule' });
   }
   function evidenceStatusLabel(bundle) {
@@ -3008,14 +3098,14 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       ...(p.materials || []).map((item) => ({ at: item.ts || item.updatedAt || item.createdAt, title: item.label || localizedText('项目资料已更新', 'Project material updated'), detail: projectMaterialTypeLabel(item.type) })),
       ...(p.history || []).map((item) => ({ at: item.at, title: `${item.from ? projectStageLabel(item.from) : localizedText('创建项目', 'Project created')} → ${projectStageLabel(item.to)}`, detail: item.by === 'ai' ? localizedText('DSH 推进', 'Advanced by DSH') : item.by === 'seed' ? localizedText('系统示例', 'System example') : localizedText('负责人操作', 'Owner action') })),
     ].filter((item) => item.at).sort((left, right) => String(right.at).localeCompare(String(left.at))).slice(0, 5);
-    const requirementRows = coverageRows.slice(0, 4).map(({ requirement, summary }) => {
+    const requirementRows = coverageRows.slice(0, 4).map(({ requirement, summary }, requirementIndex) => {
       const kind = summary.state === 'reviewed' ? 'verified' : summary.state === 'uncovered' ? 'danger' : summary.state === 'needs-check' ? 'warn' : 'doc';
       const requirementTitle = requirement.title || localizedText('未命名需求', 'Untitled requirement');
       const requirementKey = requirement.id || '';
       const linkedCasesText = currentLang() === 'en'
         ? englishCount(summary.cases.length, 'linked case')
         : `${summary.cases.length} 个关联用例`;
-      return `<button class="coverage-mini" type="button" data-coverage-requirement-id="${esc(requirementKey)}" aria-label="${esc(`${localizedText('查看需求', 'View requirement')}：${requirementTitle}`)}"><strong data-user-content><span class="coverage-mini-title">${esc(requirementTitle)}</span><small class="coverage-mini-id">${esc(requirementKey || localizedText('需求', 'Requirement'))}</small></strong><span class="muted">${linkedCasesText}${summary.counts.draft ? ` · ${summary.counts.draft} ${localizedText('待评审', 'draft')}` : ''}</span><span class="badge ${kind}">${esc(coverageStateLabel(summary.state))}</span></button>`;
+      return `<button class="coverage-mini" type="button" data-coverage-requirement-id="${esc(requirementKey)}" aria-label="${esc(`${localizedText('查看需求', 'View requirement')}：${requirementTitle}`)}"><strong data-user-content><span class="coverage-mini-title">${esc(requirementTitle)}</span><small class="coverage-mini-id" title="${esc(requirementKey)}">${esc(`R-${String(requirementIndex + 1).padStart(2, '0')}`)}</small></strong><span class="muted">${linkedCasesText}${summary.counts.draft ? ` · ${summary.counts.draft} ${localizedText('待评审', 'draft')}` : ''}</span><span class="badge ${kind}">${esc(coverageStateLabel(summary.state))}</span></button>`;
     }).join('');
     const qualityTasks = [...(p.qualityTasks || [])].sort((left, right) => String(right.updatedAt || right.createdAt || '').localeCompare(String(left.updatedAt || left.createdAt || ''))).slice(0, 3);
     const qualityTaskRows = qualityTasks.map((task, index) => {
@@ -3045,13 +3135,13 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <section class="detail-card workspace-card"><div class="detail-card-head"><div><h3>${localizedText('本地项目文件', 'Project workspace')}</h3></div></div><div class="folder-visual"><span aria-hidden="true">▰</span><div><b data-user-content>${p.workspacePath ? esc(p.workspacePath.split('/').pop()) : localizedText('尚未创建项目目录', 'No workspace created')}</b><p data-user-content>${p.workspacePath ? esc(p.workspacePath) : localizedText('自动生成需求、计划、用例、数据、执行、缺陷、报告和归档目录。', 'Creates folders for requirements, plans, cases, data, execution, defects, reports, and archives.')}</p></div></div><button class="btn sm wide" id="ov-workspace" type="button">${p.workspacePath ? localizedText('在 Finder 中打开', 'Open in Finder') : localizedText('创建标准项目目录', 'Create standard workspace')} <span>→</span></button></section>
         <section class="detail-card timeline-card span-2"><div class="detail-card-head"><div><h3>${localizedText('阶段时间线', 'Stage history')}</h3></div></div><div class="case-timeline">${historyRows}</div></section>
       </div><div class="detail-action-bar"><button class="btn sm" id="ov-new-chat" type="button">${localizedText('新建 DSH 对话', 'New DSH chat')}</button><button class="btn sm danger" id="ov-delete" type="button">${localizedText('删除项目记录', 'Delete project record')}</button><span></span><button class="btn primary" id="ov-save" type="button">${localizedText('保存项目信息', 'Save project info')}</button></div>`;
-    body.innerHTML = `<section id="project-action-queue" class="detail-card project-action-queue" aria-labelledby="project-action-queue-title"></section>
-      <div class="overview-metrics">
+    body.innerHTML = `<div class="overview-metrics">
         <button type="button" class="overview-metric" data-overview-metric="requirements" data-overview-target="traceability" data-overview-traceability-filter="no-linked-cases"><span>${localizedText('需求覆盖', 'Requirement coverage')}</span><b>${coveredRequirements}<small> / ${requirements.length}</small></b><em>${requirementGapNote}</em></button>
         <button type="button" class="overview-metric" data-overview-metric="testcases" data-overview-target="traceability" data-overview-scroll-target="#requirement-matrix"><span>${localizedText('测试用例', 'Test cases')}</span><b>${testcases.length}</b><em>${esc(testcases.length === 0 ? localizedText('尚未登记测试用例', 'No test cases yet') : unlinkedTestcaseCount ? testcaseGapNote : localizedText('全部用例均已关联需求', 'All cases linked to requirements'))}</em></button>
         <button type="button" class="overview-metric" data-overview-metric="open-defects" data-overview-target="defectsRisks" data-overview-filter="open"><span>${localizedText('未关闭缺陷', 'Open defects')}</span><b>${openDefectCount}</b><em>${(p.defects || []).filter((item) => isActiveProjectDefect(item) && ['critical', 'major'].includes(item.severity)).length} ${localizedText('项高优先级待处理', 'high priority to review')}</em></button>
         <div class="overview-metric delivery-overview-metric"><button type="button" class="delivery-overview-main" data-overview-metric="pending-gates" data-overview-target="delivery" data-overview-focus="pendingGates" data-overview-scroll-target="#detail-delivery-gates"><span>${localizedText('交付门禁', 'Delivery gate')}</span><b>${esc(gateMetric.value)}</b><em>${esc(gateMetric.note)}</em></button><button type="button" class="verified-evidence-link" data-overview-metric="verified-evidence" data-overview-target="delivery" data-overview-focus="verifiedEvidence" data-overview-scroll-target="#detail-delivery-evidence">${localizedText('已验证证据', 'Verified evidence')} <b>${verifiedEvidenceCount}</b></button></div>
       </div>
+      <section id="project-action-queue" class="detail-card project-action-queue" aria-labelledby="project-action-queue-title"></section>
       <div class="overview-main-grid">
         <section class="overview-primary-column">
           <section class="detail-card overview-coverage-panel"><div class="detail-card-head"><div><h3>${localizedText('需求覆盖概览', 'Requirement coverage')}</h3><p>${localizedText('从需求直接看到关联用例、评审状态和缺口。', 'Review linked cases and coverage gaps from each requirement.')}</p></div><button class="btn sm" type="button" data-overview-target="traceability">${localizedText('打开追溯表', 'Open matrix')}　›</button></div><div class="coverage-list">${requirementRows || emptyHtml(localizedText('暂无需求范围。', 'No requirements yet.'))}</div></section>
@@ -3118,8 +3208,35 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       ? t('traceability.caseStatus.unknown')
       : t(`traceability.caseStatus.${status}`);
   }
+  const STAGE_SKILL_HINTS = {
+    design: [
+      { name: 'requirement-to-test', title: '需求转测试设计', titleEn: 'Requirement to test', tip: '把需求、风险与验收标准转成可执行用例。', tipEn: 'Turn requirements, risks, and acceptance criteria into executable cases.' },
+      { name: 'discover-testing', title: '测试技能路由', titleEn: 'Discover testing', tip: '先判断该用哪个测试技能，再开始设计。', tipEn: 'Choose the right test skill before starting the design.' },
+      { name: 'ux-quality-perspective', title: 'UX 质量视角', titleEn: 'UX quality', tip: '从体验视角检查信息架构、交互与一致性。', tipEn: 'Review information architecture, interaction, and consistency.' },
+    ],
+  };
+  function renderStageSkills(p) {
+    const hints = STAGE_SKILL_HINTS[p?.status];
+    if (!hints) return '';
+    return `<section class="stage-skills" aria-label="${esc(localizedText('本阶段推荐技能', 'Recommended skills for this stage'))}">
+      <div class="stage-skills-head"><div><b>${esc(`${projectStageLabel(p.status)} · ${localizedText('推荐技能', 'Recommended skills')}`)}</b><span>${esc(localizedText('在用例设计阶段，先用这 3 个 DSH 技能建立覆盖与风险视角。', 'Use these three DSH skills while designing cases to cover risk and experience.'))}</span></div><button class="text-btn" type="button" data-manage-skills>${esc(localizedText('管理 Skills', 'Manage skills'))}</button></div>
+      <div class="stage-skills-grid">${hints.map((hint) => `<article class="stage-skill"><div><b data-user-content>${esc(currentLang() === 'en' ? hint.titleEn : hint.title)}</b><code>/${esc(hint.name)}</code><p>${esc(currentLang() === 'en' ? hint.tipEn : hint.tip)}</p></div><button class="btn sm" type="button" data-insert-skill="${esc(hint.name)}">${esc(localizedText('插入对话', 'Insert in chat'))}</button></article>`).join('')}</div>
+    </section>`;
+  }
+  async function insertStageSkill(projectId, name) {
+    await openProject(projectId);
+    const input = $('#chat-input');
+    if (!input || input.disabled) {
+      toast(localizedText('请从 DSH 侧边栏打开工作台后使用技能', 'Open the workbench from the DSH sidebar to use skills'), 'err');
+      return;
+    }
+    input.value = `/${name} `;
+    input.focus();
+    autoGrow(input);
+    renderSlashSuggestions();
+  }
   function renderTraceability(body, p) {
-    body.innerHTML = `<div class="traceability-toolbar">
+    body.innerHTML = `${renderStageSkills(p)}<div class="traceability-toolbar">
         <label class="traceability-search"><span>${esc(t('traceability.searchLabel'))}</span><input id="requirement-search" type="search" value="${esc(state.traceabilitySearch)}" placeholder="${esc(t('traceability.searchPlaceholder'))}"/></label>
         <label class="traceability-filter"><span>${esc(t('traceability.filterLabel'))}</span><select id="coverage-filter">
           <option value="all">${esc(t('traceability.filter.all'))}</option>
@@ -3144,6 +3261,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       renderTraceabilityMatrix(body, p);
     });
     bindTraceabilityControls(body);
+    $$('[data-insert-skill]', body).forEach((button) => button.addEventListener('click', () => insertStageSkill(p.id, button.dataset.insertSkill)));
+    $('[data-manage-skills]', body)?.addEventListener('click', () => switchView('skills'));
     renderTraceabilityMatrix(body, p);
     renderUnlinkedTestcases(body, p);
   }
@@ -3298,7 +3417,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         return testcaseCoverageMarkup(testcase, purposes, { linked: true, requirements: relatedRequirements });
       }).join('');
       return `<tr class="requirement-row" data-requirement-id="${esc(requirementId)}" data-coverage-state="${summary.state}">
-        <td data-label="${esc(t('traceability.column.requirement'))}"><button class="requirement-toggle" type="button" data-requirement-expand aria-label="${esc(t(expanded ? 'traceability.collapseRequirement' : 'traceability.expandRequirement', { title: requirementTitle }))}" aria-expanded="${expanded}" aria-controls="${detailsId}"><span class="disclosure-mark" aria-hidden="true">${expanded ? '−' : '+'}</span><span><b data-user-content>${esc(requirementTitle)}</b><small data-user-content>${esc(requirementId)}</small></span></button><span class="badge">${esc(t(`traceability.reqKind.${requirement.kind}`) === `traceability.reqKind.${requirement.kind}` ? requirement.kind || '' : t(`traceability.reqKind.${requirement.kind}`))}</span></td>
+        <td data-label="${esc(t('traceability.column.requirement'))}"><button class="requirement-toggle" type="button" data-requirement-expand aria-label="${esc(t(expanded ? 'traceability.collapseRequirement' : 'traceability.expandRequirement', { title: requirementTitle }))}" aria-expanded="${expanded}" aria-controls="${detailsId}"><span class="disclosure-mark" aria-hidden="true">${expanded ? '−' : '+'}</span><span><b data-user-content>${esc(requirementTitle)}</b><small data-user-content title="${esc(requirementId)}">${esc(`R-${String(index + 1).padStart(2, '0')}`)}</small></span></button><span class="badge">${esc(t(`traceability.reqKind.${requirement.kind}`) === `traceability.reqKind.${requirement.kind}` ? requirement.kind || '' : t(`traceability.reqKind.${requirement.kind}`))}</span></td>
         <td data-label="${esc(t('traceability.column.acceptance'))}"><div class="requirement-statement" data-user-content>${esc(requirement.statement || t('traceability.value.none'))}</div><div class="requirement-acceptance"><b>${esc(t('traceability.acceptance'))}</b><p data-user-content>${esc(requirement.acceptance || t('traceability.value.none'))}</p></div></td>
         <td data-label="${esc(t('traceability.column.coverage'))}"><span class="coverage-badge ${summary.state}">${esc(coverageStateLabel(summary.state))}</span>${summary.counts.brokenLinks || summary.counts.unknown ? `<span class="coverage-anomaly-count">${summary.counts.brokenLinks ? `${esc(t('traceability.count.brokenLinks'))} ${summary.counts.brokenLinks}` : ''}${summary.counts.unknown ? ` ${esc(t('traceability.count.unknown'))} ${summary.counts.unknown}` : ''}</span>` : ''}</td>
         <td data-label="${esc(t('traceability.column.testcases'))}"><div class="coverage-case-count">${summary.cases.length} ${esc(currentLang() === 'en' && summary.cases.length === 1 ? 'case' : t('traceability.count.cases'))}</div><div class="coverage-counts">${requirementSummaryText(summary)}</div></td>
@@ -3440,19 +3559,34 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const explanation = (gate.checks || []).map((check) => check.explanation).filter(Boolean).join(localizedText('；', '; '));
       const summary = gate.summary || explanation;
       const taskMeta = taskTitle ? `<div class="li-meta">${localizedText('质量任务', 'Quality task')}：<span data-user-content>${esc(taskTitle)}</span></div>` : '';
-      const actions = !computed && gate.status === 'pending' ? `<div class="li-actions"><button class="btn sm primary" data-decision="approve" type="button">${localizedText('通过', 'Approve')}</button><button class="btn sm danger" data-decision="reject" type="button">${localizedText('驳回', 'Reject')}</button></div>` : '';
+      const audit = !computed && gate.decision
+        ? `<div class="gate-audit"><span>${localizedText('审批人', 'Approver')}：${esc(gate.decidedBy || localizedText('未记录', 'Not recorded'))}</span><span>${esc(gate.decidedAt ? fmtDateFull(gate.decidedAt) : '')}</span>${gate.decisionNote ? `<span class="gate-audit-note">${localizedText('意见', 'Note')}：${esc(gate.decisionNote)}</span>` : ''}</div>`
+        : '';
+      const actions = !computed && gate.status === 'pending' ? `<div class="gate-decision"><label class="gate-decision-field"><span>${localizedText('审批意见', 'Approval note')}</span><textarea data-decision-note rows="2" placeholder="${esc(localizedText('通过可留空；驳回必须说明原因。', 'Optional when approving; required when rejecting.'))}"></textarea></label><div class="gate-decision-actions"><button class="btn sm" data-decision="reject" type="button">${localizedText('驳回', 'Reject')}</button><button class="btn primary" data-decision="approve" type="button">${localizedText('通过门禁', 'Approve gate')}</button></div><p class="gate-decision-hint">${localizedText('通过后会记录为负责人审批，并允许流程继续。审批决定不可撤回。', 'Approval records an owner decision and lets the workflow continue. It cannot be undone.')}</p></div>` : '';
       const gateTypeLabel = (currentLang() === 'en' ? GATE_EN : GATE_CN)[gate.type] || gate.type || localizedText('质量门禁', 'Quality gate');
-      return `<div class="list-item" data-gate-id="${esc(gate.id)}"${gate.qualityTaskId ? ` data-quality-task-id="${esc(gate.qualityTaskId)}"` : ''}><div class="li-title"><span data-user-content>${esc(gate.title || localizedText('质量评估', 'Quality evaluation'))}</span> ${badge} <span class="badge">${esc(gateTypeLabel)}</span></div>${taskMeta}<div class="li-sub" data-user-content>${esc(summary || '')}</div>${actions}</div>`;
+      return `<div class="list-item" data-gate-id="${esc(gate.id)}"${gate.qualityTaskId ? ` data-quality-task-id="${esc(gate.qualityTaskId)}"` : ''}><div class="li-title"><span data-user-content>${esc(gate.title || localizedText('质量评估', 'Quality evaluation'))}</span> ${badge} <span class="badge">${esc(gateTypeLabel)}</span></div>${taskMeta}<div class="li-sub" data-user-content>${esc(summary || '')}</div>${actions}${audit}</div>`;
     }).join('');
     body.innerHTML = `<div class="list">${gateCards || projectDetailEmptyHtml(pendingOnly ? localizedText('暂无待审批门禁。', 'No pending approval gates.') : localizedText('暂无质量门禁记录。', 'No quality gate records.'))}</div>`;
     $$('[data-decision]', body).forEach((button) => button.addEventListener('click', async () => {
-      if (button.dataset.decision === 'approve' && !await confirmAction(localizedText('通过后，这条门禁会记录为人工审批通过，并允许流程继续。确定通过吗？', 'Approving records a human decision and allows the workflow to continue. Continue?'), {
-        title: localizedText('通过质量门禁', 'Approve quality gate'),
-        confirmLabel: localizedText('确认通过', 'Approve'),
-      })) return;
       const item = button.closest('.list-item');
+      const noteField = $('[data-decision-note]', item);
+      const note = noteField?.value.trim() || '';
+      const decision = button.dataset.decision;
+      if (decision === 'reject' && !note) {
+        toast(localizedText('驳回需要填写审批意见', 'A rejection needs an approval note'), 'err');
+        noteField?.focus();
+        return;
+      }
+      const confirmMessage = decision === 'approve'
+        ? localizedText(`通过后，这条门禁会记录为负责人审批通过，并允许流程继续。${note ? `审批意见：${note}` : ''}`, `Approving records an owner decision and allows the workflow to continue.${note ? ` Note: ${note}` : ''}`)
+        : localizedText(`驳回后，流程会停在当前阶段，等待补充证据。${note ? `审批意见：${note}` : ''}`, `Rejecting stops the workflow at this stage until evidence is added.${note ? ` Note: ${note}` : ''}`);
+      if (!await confirmAction(confirmMessage, {
+        title: decision === 'approve' ? localizedText('通过质量门禁', 'Approve quality gate') : localizedText('驳回质量门禁', 'Reject quality gate'),
+        confirmLabel: decision === 'approve' ? localizedText('确认通过', 'Approve') : localizedText('确认驳回', 'Reject'),
+        danger: decision === 'reject',
+      })) return;
       try {
-        await api(`api/projects/${p.id}/gates/${item.dataset.gateId}/decide`, { method: 'POST', body: { decision: button.dataset.decision } });
+        await api(`api/projects/${p.id}/gates/${item.dataset.gateId}/decide`, { method: 'POST', body: { decision, note, decidedBy: p.owner || '' } });
         toast(localizedText('门禁已处理', 'Gate decision recorded'), 'ok');
         await refreshAfterMutation(p.id);
       } catch (error) { toast(error.message, 'err'); }
@@ -3625,7 +3759,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function openCommandPalette() {
     const modal = modalShell(localizedText('搜索与跳转', 'Search & jump'), localizedText('搜索项目、页面或动作', 'Search projects, pages, or actions'), `
       <div class="cmd-palette-search"><input id="cmd-input" type="search" placeholder="${esc(localizedText('输入项目名、页面或动作…', 'Type a project, page, or action…'))}"/></div>
-      <div id="cmd-results" class="cmd-results"></div>`);
+      <div id="cmd-results" class="cmd-results"></div>
+      <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd>${esc(localizedText('选择', 'Select'))}</span><span><kbd>Enter</kbd>${esc(localizedText('打开', 'Open'))}</span><span><kbd>Esc</kbd>${esc(localizedText('关闭', 'Close'))}</span></div>`);
     modal.id = 'cmd-palette';
     const input = $('#cmd-input', modal);
     const results = $('#cmd-results', modal);
@@ -3633,17 +3768,17 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       ['dashboard', localizedText('测试首页', 'Home'), localizedText('今日待办与项目概览', 'Today and overview')],
       ['board', localizedText('项目看板', 'Board'), localizedText('拖拽调整阶段', 'Move projects between stages')],
       ['calendar', localizedText('日历排期', 'Calendar'), localizedText('日程与里程碑', 'Schedules and milestones')],
-      ['skills', 'QA Skills', localizedText('技能目录与安装', 'Skill catalog and install')],
+      ['skills', localizedText('QA Skills 管理', 'QA Skills manager'), localizedText('技能目录与安装', 'Skill catalog and install')],
     ];
     const actions = [
-      ['new', localizedText('新建', 'New')],
-      ['settings', localizedText('设置与语言', 'Settings and language')],
+      ['new', localizedText('新建', 'New'), localizedText('项目或迭代', 'Project or iteration')],
+      ['settings', localizedText('设置与语言', 'Settings and language'), localizedText('外观、语言与技能管理', 'Appearance, language, skills')],
     ];
     const allProjects = [...state.cards.values()].sort((a, b) => String(b.lastActivityAt || '').localeCompare(String(a.lastActivityAt || '')));
     const paint = () => {
       const q = (input.value || '').trim().toLowerCase();
       const pageRows = pages.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([view, title, sub]) => `<button class="cmd-row" type="button" data-cmd-view="${view}"><span>${esc(title)}</span><small>${esc(sub)}</small></button>`);
-      const actionRows = actions.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([action, title]) => `<button class="cmd-row" type="button" data-cmd-action="${action}"><span>${esc(title)}</span><small>${esc(localizedText('动作', 'Action'))}</small></button>`);
+      const actionRows = actions.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([action, title, sub]) => `<button class="cmd-row" type="button" data-cmd-action="${action}"><span>${esc(title)}</span><small>${esc(sub || localizedText('动作', 'Action'))}</small></button>`);
       const projectRows = allProjects.filter((p) => !q || `${p.title} ${p.projectKey}`.toLowerCase().includes(q)).slice(0, 8).map((p) => `<button class="cmd-row" type="button" data-cmd-project="${esc(p.id)}"><span>${esc(p.title)}</span><small>${esc(p.projectKey || '')} · ${esc(columnOf(p)?.title || p.status)}</small></button>`);
       const sections = [];
       if (pageRows.length) sections.push(`<div class="cmd-group"><b>${esc(localizedText('页面', 'Pages'))}</b>${pageRows.join('')}</div>`);
@@ -3686,8 +3821,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     state.actionDeskFilter = 'all';
     const modal = modalShell(t('action.deskTitle'), t('action.deskSub'), `
       <div class="action-desk-tools"><div class="triage-filter" role="tablist" aria-label="行动台筛选"><button class="active" data-action-desk-filter="all" type="button" role="tab" aria-selected="true">${esc(t('action.deskFilterAll'))}</button><button data-action-desk-filter="action" type="button" role="tab" aria-selected="false">${esc(t('action.deskFilterAction'))}</button><button data-action-desk-filter="monitor" type="button" role="tab" aria-selected="false">${esc(t('action.deskFilterMonitor'))}</button></div><span id="action-desk-count" class="action-desk-count"></span></div>
-      <div id="action-desk-list" class="action-desk-list"></div>
-      <div class="modal-foot"><button class="btn primary" id="action-desk-close" type="button">${esc(t('modal.close'))}</button></div>`, true);
+      <div id="action-desk-list" class="action-desk-list"></div>`, true);
     modal.id = 'action-desk-modal';
     bindTablistKeys($('.action-desk-tools .triage-filter', modal), '[data-action-desk-filter]');
     const visibleQueue = () => state.actionQueue.filter((item) => state.actionDeskFilter === 'all' || (state.actionDeskFilter === 'action' ? item.actionRequired : !item.actionRequired));
@@ -3712,7 +3846,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       }));
     };
     $$('[data-action-desk-filter]', modal).forEach((button) => button.addEventListener('click', () => { state.actionDeskFilter = button.dataset.actionDeskFilter; render(); }));
-    $('#action-desk-close', modal).addEventListener('click', closeModal);
     render();
     if (!state.actionQueueLoaded) {
       await refreshActionQueue({ render: false });
@@ -3809,7 +3942,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <div class="field"><label id="nc-number-label">${L('项目编号', 'Project key')}</label><input id="nc-number" placeholder="PRJ-2026-001"/></div>
         <div class="field"><label>${L('被测产品', 'Product under test')}</label><input id="nc-product" placeholder="${L('如 电商中台 · 订单域', 'e.g. Commerce platform · Orders')}"/></div>
         <div class="field span-2"><label>${L('测试负责人', 'Test owner')}</label><input id="nc-owner" placeholder="${L('如 张测试', 'e.g. Alex Tester')}"/></div>
-        <div class="field span-2"><label>${L('成员（每行：姓名:角色）', 'Members (name:role per line)')}</label><textarea id="nc-members" rows="2" placeholder="${L('张测试:负责人&#10;李开发:开发&#10;王产品:产品', 'Alex:owner&#10;Sam:dev&#10;Riley:product')}"></textarea></div><div class="field span-2"><label>${L('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="nc-summary" rows="3" placeholder="${L('测试范围、重点链路、风险…', 'Scope, critical paths, risks…')}"></textarea></div></div>
+        <div class="field span-2"><label>${L('成员', 'Members')}</label><div id="nc-members" class="member-editor"></div><button class="text-btn member-add" id="nc-add-member" type="button">＋ ${L('添加成员', 'Add member')}</button></div><div class="field span-2"><label>${L('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="nc-summary" rows="3" placeholder="${L('测试范围、重点链路、风险…', 'Scope, critical paths, risks…')}"></textarea></div></div>
         <div class="field"><label>${L('DSH 辅助模式', 'DSH assistance mode')}</label><div class="mode-options"><button class="mode-option active" data-mode="full" type="button"><b>${L('全流程辅助', 'Full assistance')}</b><span>${L('主动提取、登记并提醒', 'Extract, record and remind')}</span></button><button class="mode-option" data-mode="manual" type="button"><b>${L('按需协作', 'On demand')}</b><span>${L('明确要求时才执行', 'Act only when asked')}</span></button></div></div>
         <label class="switch-row"><span class="switch-copy"><b>${L('自动提取测试要素', 'Auto-extract test facts')}</b><span>${L('从对话识别需求、用例、缺陷、里程碑与日程', 'Find requirements, cases, defects, milestones and schedule items in chat')}</span></span><input id="nc-extract" type="checkbox" checked/></label>
         <label class="switch-row"><span class="switch-copy"><b>${L('全流程提醒', 'Workflow reminders')}</b><span>${L('在首页提示临期、逾期与待审批事项', 'Show due, overdue and pending approvals on the home page')}</span></span><input id="nc-reminders" type="checkbox" checked/></label>
@@ -3826,6 +3959,16 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     };
     formBody?.addEventListener('scroll', syncScrollHint, { passive: true });
     requestAnimationFrame(syncScrollHint);
+    const addMemberRow = (name = '', role = 'qa') => {
+      const rows = $('#nc-members', modal);
+      const row = document.createElement('div');
+      row.className = 'member-row';
+      row.innerHTML = `<input class="member-name" type="text" aria-label="${esc(L('成员姓名', 'Member name'))}" placeholder="${esc(L('姓名', 'Name'))}" value="${esc(name)}"/><select class="member-role" aria-label="${esc(L('成员角色', 'Member role'))}">${Object.entries(ROLE_CN).map(([value, label]) => `<option value="${value}" ${value === role ? 'selected' : ''}>${esc(currentLang() === 'en' ? ROLE_EN_LABEL[value] : label)}</option>`).join('')}</select><button class="icon-btn member-remove" type="button" aria-label="${esc(L('移除成员', 'Remove member'))}">×</button>`;
+      $('.member-remove', row).addEventListener('click', () => row.remove());
+      rows.append(row);
+    };
+    $('#nc-add-member', modal).addEventListener('click', () => addMemberRow());
+    addMemberRow();
     let mode = 'full';
     let kind = startKind;
     const applyKind = () => {
@@ -3846,7 +3989,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     $('#nc-ok', modal).addEventListener('click', async () => {
       const title = $('#nc-title', modal).value.trim();
       if (!title) return toast(L('请填写名称', 'Enter a name'), 'err');
-      const members = $('#nc-members', modal).value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const [name, role] = line.split(/[:：]/).map((value) => value.trim()); return { name: name || line, role: ROLE_EN[role] || 'other' }; });
+      const members = $$('.member-row', $('#nc-members')).map((row) => ({ name: $('.member-name', row).value.trim(), role: $('.member-role', row).value })).filter((member) => member.name);
       try {
         const result = await api('api/projects', { method: 'POST', body: { title, kind, projectKey: $('#nc-number', modal).value.trim(), product: $('#nc-product', modal).value.trim(), owner: $('#nc-owner', modal).value.trim(), summary: $('#nc-summary', modal).value.trim(), members, assistant: { enabled: true, mode, autoExtract: $('#nc-extract', modal).checked, reminders: $('#nc-reminders', modal).checked ? 'all' : 'off' }, createWorkspace: $('#nc-workspace', modal).checked } });
         closeModal(); toast(kind === 'iteration' ? L('迭代已创建', 'Iteration created') : L('项目与文件夹已创建', 'Project and folder created'), 'ok'); await openProject(result.project.id);
@@ -3908,11 +4051,15 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       </section>
       <section class="settings-section settings-appearance" aria-labelledby="settings-appearance-title">
         <div class="settings-section-head"><div><h4 id="settings-appearance-title">${esc(t('settings.appearance'))}</h4><p>${esc(t('settings.appearanceTip'))}</p></div></div>
+        <p class="settings-inline-note">${esc(localizedText('主题只改变外观，不改变项目数据、DSH 模型、技能或测试模式。', 'Themes change appearance only; project data, DSH models, skills, and test mode stay the same.'))}</p>
         <div class="theme-options" role="radiogroup" aria-label="${esc(t('settings.appearance'))}">
           <button class="theme-option ${theme === 'light' ? 'active' : ''}" id="st-theme-light" data-theme-option="light" role="radio" aria-checked="${theme === 'light'}" type="button"><span class="theme-option-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span><strong>${esc(t('settings.themeLight'))}</strong><small>${esc(t('settings.themeLightTip'))}</small></button>
           <button class="theme-option ${theme === 'dark' ? 'active' : ''}" id="st-theme-dark" data-theme-option="dark" role="radio" aria-checked="${theme === 'dark'}" type="button"><span class="theme-option-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg></span><strong>${esc(t('settings.themeDark'))}</strong><small>${esc(t('settings.themeDarkTip'))}</small></button>
           <button class="theme-option ${theme === 'system' ? 'active' : ''}" id="st-theme-system" data-theme-option="system" role="radio" aria-checked="${theme === 'system'}" type="button"><span class="theme-option-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><strong>${esc(t('settings.themeSystem'))}</strong><small>${esc(t('settings.themeSystemTip'))}</small></button>
         </div>
+      </section>
+      <section class="settings-section settings-skills" aria-labelledby="settings-skills-title">
+        <div class="settings-section-head"><div><h4 id="settings-skills-title">QA Skills</h4><p>${esc(localizedText('技能目录已降级为管理页；用例设计阶段会在项目详情中推荐 3 个技能。', 'The skill catalog is now a management page; the design stage recommends three skills inside a project.'))}</p></div><button class="btn sm" id="st-skills" type="button">${esc(localizedText('打开技能管理', 'Open skill manager'))}</button></div>
       </section>
       <section class="settings-section" aria-labelledby="settings-presets-title">
         <div class="settings-section-head"><div><h4 id="settings-presets-title">${esc(t('settings.presets'))}</h4><p>${esc(t('settings.presetsTip'))}</p></div></div>
@@ -3925,7 +4072,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <div class="settings-section-head"><div><h4 id="settings-about-title">${esc(t('settings.about'))}</h4><p>${esc(t('settings.aboutTip'))}</p></div></div>
         <dl class="about-grid">
           <div class="about-item"><dt>${esc(t('settings.currentVersion'))}</dt><dd><code>v${esc(info.currentVersion)}</code><span class="about-status ${outdated ? 'outdated' : ''}">${esc(outdated ? t('settings.outdated') : t('settings.current'))}</span></dd></div>
-          <div class="about-item"><dt>${esc(t('settings.latestVersion'))}</dt><dd><code>v${esc(info.latestVersion)}</code><span class="about-status latest">${esc(t('settings.latest'))}</span></dd></div>
+          ${outdated ? `<div class="about-item"><dt>${esc(t('settings.latestVersion'))}</dt><dd><code>v${esc(info.latestVersion)}</code><span class="about-status latest">${esc(t('settings.latest'))}</span></dd></div>` : ''}
           <div class="about-item"><dt>${esc(t('settings.compatibleDsh'))}</dt><dd><code>${esc(info.dshVersion)}</code></dd></div>
           <div class="about-item"><dt>${esc(t('settings.repository'))}</dt><dd><a href="${esc(info.repositoryUrl)}" target="_blank" rel="noreferrer">github.com/naodeng/dsh-qa</a></dd></div>
           <div class="about-item about-item-wide"><dt>${esc(t('settings.website'))}</dt><dd><a href="${esc(websiteUrl)}" target="_blank" rel="noreferrer">${esc(websiteUrl)}</a></dd></div>
@@ -3941,6 +4088,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       applyLang();
       openSettings();
     }));
+    $('#st-skills', modal)?.addEventListener('click', () => { closeModal(); switchView('skills'); });
     $$('[data-theme-option]', modal).forEach((button) => button.addEventListener('click', () => {
       const next = setThemePreference(button.dataset.themeOption);
       $$('[data-theme-option]', modal).forEach((option) => {
@@ -4214,7 +4362,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const compact = window.matchMedia('(max-width: 900px)').matches;
     const layout = compact ? 'compact' : 'wide';
     if (menu.dataset.layout === layout) return;
-    menu.open = !compact;
+    menu.open = false;
     menu.dataset.layout = layout;
   }
   function closeCompactProjectActions() {
@@ -4272,6 +4420,14 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     $$('.nav-item').forEach((button) => button.addEventListener('click', () => { switchView(button.dataset.view); applyStaticCopy(); }));
     $('#btn-clear-sample-data').addEventListener('click', clearSampleData);
     $('#skills-search').addEventListener('input', (event) => { state.skillSearch = event.target.value; state.skillPage = 1; renderSkills(); });
+    $('#skills-clear')?.addEventListener('click', () => {
+      state.skillSearch = '';
+      state.skillFilter = 'all';
+      state.skillPage = 1;
+      const input = $('#skills-search');
+      if (input) input.value = '';
+      renderSkills();
+    });
     $('#btn-skills-refresh')?.addEventListener('click', async () => {
       const button = $('#btn-skills-refresh');
       button.disabled = true;
@@ -4362,6 +4518,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       if (evidence) return renderInspectorEvidence(p, evidence.dataset.evidenceBundleId);
     });
     $('#btn-project-detail-chat').addEventListener('click', () => { closeCompactProjectActions(); if (state.detailProject) openProject(state.detailProject.id); });
+    $('#btn-project-detail-chat-top')?.addEventListener('click', () => { if (state.detailProject) openProject(state.detailProject.id); });
     $('#btn-project-detail-folder').addEventListener('click', () => { closeCompactProjectActions(); if (state.detailProject) openWorkspace(state.detailProject.id); });
     $('#btn-project-detail-settings').addEventListener('click', () => {
       closeCompactProjectActions();

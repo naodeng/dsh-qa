@@ -17,3 +17,13 @@ export const test = base.extend({
     }
   }, { auto: true }],
 });
+
+// The project header keeps one primary action visible and folds the rest into
+// the "更多操作" menu at every width.
+export async function openProjectActions(page) {
+  const details = page.locator('#project-detail-more');
+  if (!(await details.count())) return;
+  if (await details.evaluate((element) => element.open)) return;
+  const summary = details.locator('summary');
+  if (await summary.isVisible()) await summary.click();
+}

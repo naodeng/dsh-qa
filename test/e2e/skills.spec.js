@@ -3,7 +3,8 @@ import { test, expect } from '../support/e2e-test.js';
 test.describe('QA Skill 安装页', () => {
   async function openSkills(page) {
     await page.goto('/');
-    await page.getByRole('button', { name: 'QA Skills' }).click();
+    await page.locator('#btn-settings').click();
+    await page.locator('#st-skills').click();
     await expect(page.locator('#view-skills')).toBeVisible();
     await expect(page.locator('.skill-card').first()).toBeVisible();
   }
@@ -24,7 +25,7 @@ test.describe('QA Skill 安装页', () => {
     expect(otherCount).toBeGreaterThan(0);
     await page.locator('#skills-show-other').check();
     await expect(unavailable).toHaveCount(1);
-    await expect(unavailable.getByRole('button', { name: '暂不可安装' })).toBeDisabled();
+    await expect(unavailable.locator('.skill-unavailable')).toHaveText('暂不可安装');
     await expect(page.locator('#skills-count')).toHaveText(String(initialCount + otherCount));
     await page.locator('#skills-show-other').uncheck();
     await expect(unavailable).toHaveCount(0);

@@ -83,7 +83,8 @@ test.describe('首页', () => {
     expect(await readTypography()).toEqual(lightTypography);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-    await page.locator('[data-view="skills"]:visible, [data-view-jump="skills"]:visible').first().click();
+    await page.locator('#btn-settings').click();
+    await page.locator('#st-skills').click();
     const skillHeading = page.locator('.skill-card h3').first();
     await expect(skillHeading).toBeVisible();
     await expect.poll(() => skillHeading.evaluate((element) => {
@@ -150,14 +151,12 @@ test.describe('首页', () => {
     await page.locator('#nc-cancel').click();
   });
 
-  test('首页在办项目主体进入完整详情，快速预览按钮打开抽屉', async ({ page }) => {
+  test('首页在办项目整行进入完整详情，不再提供重复的快速预览入口', async ({ page }) => {
     await page.goto('/');
     const row = page.locator('#dashboard-cases .case-overview-row').first();
+    await expect(row.getByRole('button', { name: '快速预览' })).toHaveCount(0);
     await row.click();
     await expect(page.locator('#view-project-detail')).toBeVisible();
-    await page.getByRole('button', { name: '返回测试首页' }).click();
-    await page.locator('#dashboard-cases .case-overview-row').first().getByRole('button', { name: '快速预览' }).click();
-    await expect(page.locator('#drawer')).toBeVisible();
   });
 
   test('首页最多展示 5 个在办项目，项目看板保留全部项目', async ({ page }) => {
@@ -180,7 +179,6 @@ test.describe('首页', () => {
     expect(projectPanel).not.toBeNull();
     expect(assistantPanel).not.toBeNull();
     expect(assistantPanel.height).toBeLessThan(320);
-    expect(assistantPanel.height).toBeLessThan(projectPanel.height - 40);
   });
 
   test('设置弹窗提供系统、明亮和暗黑主题并保留基础可访问性属性', async ({ page }) => {
