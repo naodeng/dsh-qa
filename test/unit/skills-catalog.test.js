@@ -13,7 +13,7 @@ const treePaths = [
   'skills/en/testing-types/requirements-analysis/SKILL.md',
 ];
 
-function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false } = {}) {
+function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, githubRateLimited = false } = {}) {
   const requests = [];
   const siteCards = {
     zh: [
@@ -40,7 +40,13 @@ function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false }
     requests.push(String(url));
     if (String(url).includes('/git/trees/')) {
       if (repositoryUnavailable) throw new Error('offline');
+      if (githubRateLimited) return new Response(JSON.stringify({ message: 'rate limit' }), { status: 403 });
       return new Response(JSON.stringify({ tree: treePaths.map((entry) => ({ path: entry, type: 'blob', mode: '100644' })) }), { status: 200 });
+    }
+    if (String(url).includes('docs/catalog/skills-index.md')) {
+      if (repositoryUnavailable) return new Response('offline', { status: 503 });
+      const links = treePaths.map((entry) => `<a href="../../${entry}/">${entry}</a>`).join('');
+      return new Response(links, { status: 200 });
     }
     if (String(url).includes('inaodeng.com')) {
       if (websiteUnavailable) throw new Error('offline');
@@ -98,6 +104,18 @@ test('catalog merges website skills with skills installed only in DSH', async (t
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').title, 'Requirements Analysis');
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').description, 'Need help with requirements analysis in a real project context.');
   assert.equal(english.skills.find(({ name }) => name === 'daily-testing-workflow').categoryId, 'workflow');
+});
+
+test('repository falls back to the catalog index when the GitHub API is rate limited', async (t) => {
+  const { agentsSkillsDir, dshSkillsDir } = tempSkillRoots(t);
+  const { fetchImpl } = mockFetch({ githubRateLimited: true });
+  const service = createSkillsService({ agentsSkillsDir, dshSkillsDir, fetchImpl });
+
+  const result = await service.list('zh');
+
+  assert.equal(result.catalogUnavailable, false);
+  assert.equal(result.repositoryUnavailable, false);
+  assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').availableInRepository, true);
 });
 
 test('website catalog stays visible but skills cannot install when the repository is unavailable', async (t) => {

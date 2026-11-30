@@ -6,6 +6,7 @@ import path from 'node:path';
 
 const REPOSITORY = 'https://github.com/naodeng/awesome-qa-skills';
 const TREE_URL = 'https://api.github.com/repos/naodeng/awesome-qa-skills/git/trees/main?recursive=1';
+const INDEX_URL = 'https://raw.githubusercontent.com/naodeng/awesome-qa-skills/main/docs/catalog/skills-index.md';
 const SKILL_REPOSITORY_URLS = {
   zh: `${REPOSITORY}/tree/main/skills/zh`,
   en: `${REPOSITORY}/tree/main/skills/en`,
@@ -113,23 +114,9 @@ export function createSkillsService({
     return skills;
   }
 
-  async function getRepositoryCatalog() {
-    if (repositoryCache && Date.now() - repositoryFetchedAt < CACHE_TTL) return repositoryCache;
-
-    let treeResponse;
-    try {
-      treeResponse = await fetchImpl(TREE_URL, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'dsh-qa' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    } catch {
-      throw repositoryError();
-    }
-    if (!treeResponse.ok) throw repositoryError();
-
-    let tree;
-    try { tree = await treeResponse.json(); } catch { throw repositoryError(); }
-    if (!tree || !Array.isArray(tree.tree)) throw repositoryError();
+  function parseRepositoryTree(entries) {
     const skills = new Map();
-
-    for (const entry of tree.tree) {
+    for (const entry of entries) {
       if (!entry || typeof entry.path !== 'string' || entry.type !== 'blob' || entry.mode === '120000') continue;
       const match = entry.path.match(/^skills\/(zh|en)\/(testing-types|testing-workflows|skill-engineering)\/([a-z0-9][a-z0-9-]*)\/(.+)$/);
       if (!match) continue;
@@ -144,9 +131,34 @@ export function createSkillsService({
       skill.files.push({ path: entry.path, mode: entry.mode });
       if (filePath === 'SKILL.md') skill.hasSkillFile = true;
     }
+    return [...skills.values()].filter((skill) => skill.hasSkillFile);
+  }
 
-    repositoryCache = [...skills.values()]
-      .filter((skill) => skill.hasSkillFile)
+  async function getRepositoryCatalog() {
+    if (repositoryCache && Date.now() - repositoryFetchedAt < CACHE_TTL) return repositoryCache;
+
+    let entries = null;
+    try {
+      const treeResponse = await fetchImpl(TREE_URL, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'dsh-qa' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      if (treeResponse.ok) {
+        const tree = await treeResponse.json();
+        if (Array.isArray(tree?.tree)) entries = tree.tree;
+      }
+    } catch { /* fall through to the CDN mirror */ }
+
+    if (!entries) {
+      try {
+        const indexResponse = await fetchImpl(INDEX_URL, { headers: { 'User-Agent': 'dsh-qa' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+        if (indexResponse.ok) {
+          const index = await indexResponse.text();
+          entries = [...index.matchAll(/\.\.\/\.\.\/skills\/(zh|en)\/(testing-types|testing-workflows|skill-engineering)\/([a-z0-9][a-z0-9-]*)\//g)]
+            .map(([, lang, categoryId, name]) => ({ path: `skills/${lang}/${categoryId}/${name}/SKILL.md`, type: 'blob', mode: '100644' }));
+        }
+      } catch { /* both repository sources failed */ }
+    }
+
+    if (!entries) throw repositoryError();
+    repositoryCache = parseRepositoryTree(entries);
     if (!repositoryCache.length) throw repositoryError();
     repositoryFetchedAt = Date.now();
     return repositoryCache;
