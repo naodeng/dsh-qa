@@ -13,7 +13,7 @@ const treePaths = [
   'skills/en/testing-types/requirements-analysis/SKILL.md',
 ];
 
-function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, githubRateLimited = false } = {}) {
+function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, githubRateLimited = false, emptyTree = false } = {}) {
   const requests = [];
   const siteCards = {
     zh: [
@@ -41,6 +41,7 @@ function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, 
     if (String(url).includes('/git/trees/')) {
       if (repositoryUnavailable) throw new Error('offline');
       if (githubRateLimited) return new Response(JSON.stringify({ message: 'rate limit' }), { status: 403 });
+      if (emptyTree) return new Response(JSON.stringify({ tree: [] }), { status: 200 });
       return new Response(JSON.stringify({ tree: treePaths.map((entry) => ({ path: entry, type: 'blob', mode: '100644' })) }), { status: 200 });
     }
     if (String(url).includes('docs/catalog/skills-index.md')) {
@@ -104,6 +105,18 @@ test('catalog merges website skills with skills installed only in DSH', async (t
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').title, 'Requirements Analysis');
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').description, 'Need help with requirements analysis in a real project context.');
   assert.equal(english.skills.find(({ name }) => name === 'daily-testing-workflow').categoryId, 'workflow');
+});
+
+test('repository falls back when the GitHub tree has no usable skills', async (t) => {
+  const { agentsSkillsDir, dshSkillsDir } = tempSkillRoots(t);
+  const { fetchImpl } = mockFetch({ emptyTree: true });
+  const service = createSkillsService({ agentsSkillsDir, dshSkillsDir, fetchImpl });
+
+  const result = await service.list('zh');
+
+  assert.equal(result.catalogUnavailable, false);
+  assert.equal(result.repositoryUnavailable, false);
+  assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').availableInRepository, true);
 });
 
 test('repository falls back to the catalog index when the GitHub API is rate limited', async (t) => {

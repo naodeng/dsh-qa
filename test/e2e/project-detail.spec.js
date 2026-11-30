@@ -1583,3 +1583,24 @@ test('skip link, tablist keyboard and form labels are wired', async ({ page, req
   await page.locator('#project-overview-extra summary').click();
   await expect(page.getByLabel('项目名称', { exact: true })).toHaveValue(project.title);
 });
+
+test('阶段推荐技能会随界面语言切换为真实英文目录内容', async ({ page, request }) => {
+  const project = (await (await request.post('/api/projects', { data: { title: `技能语言切换-${Date.now()}`, createWorkspace: false } })).json()).project;
+  expect((await request.post(`/api/projects/${project.id}/transition`, { data: { to: 'design' } })).ok()).toBe(true);
+  await openProjectFromBoard(page, project);
+  await page.locator('[data-detail-tab="traceability"]').click();
+  const stageSkills = page.locator('.stage-skills');
+  await expect(stageSkills.locator('.stage-skill')).toHaveCount(3, { timeout: 15000 });
+  const english = await (await request.get('/api/skills?lang=en')).json();
+  const englishTitles = new Map((english.skills || []).map((skill) => [skill.name, skill.title]));
+  await page.locator('#btn-settings').click();
+  await page.locator('[data-settings-lang="en"]').click();
+  await page.locator('#st-close').click();
+  await expect.poll(async () => {
+    const rows = await stageSkills.locator('.stage-skill').evaluateAll((nodes) => nodes.map((node) => ({
+      code: (node.querySelector('code')?.textContent || '').replace(/^\//, ''),
+      title: node.querySelector('b')?.textContent || '',
+    })));
+    return rows.length === 3 && rows.every((row) => englishTitles.get(row.code) === row.title);
+  }, { timeout: 15000 }).toBe(true);
+});

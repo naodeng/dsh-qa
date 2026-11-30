@@ -519,16 +519,18 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       }));
     }
   }
-  async function loadSkillCatalog() {
+  async function loadSkillCatalog({ silent = false } = {}) {
+    if (state.skillLoading || state.skillCatalogRefreshing) return;
     const lang = currentLang();
-    state.skillLoading = true;
-    renderSkills();
+    if (silent) state.skillCatalogRefreshing = true;
+    else { state.skillLoading = true; renderSkills(); }
     try {
       state.skillCatalog = await api(`api/skills?lang=${lang}`);
     } catch {
       state.skillCatalog = { ...state.skillCatalog, catalogUnavailable: true, websiteUnavailable: true, repositoryUnavailable: true };
     } finally {
       state.skillLoading = false;
+      state.skillCatalogRefreshing = false;
       renderSkills();
       refreshStageSkills();
     }
@@ -3281,6 +3283,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function bindStageSkillActions(scope, p) {
     $$('[data-insert-skill]', scope).forEach((button) => button.addEventListener('click', () => insertStageSkill(p.id, button.dataset.insertSkill)));
     $$('[data-install-stage-skill]', scope).forEach((button) => button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
       await installSkill(button.dataset.installStageSkill);
       refreshStageSkills();
     }));
@@ -4454,7 +4458,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (state.detailProjectId && state.view === 'project-detail') refreshProjectDetail(state.detailProjectId);
     const skillSearch = $('#skills-search');
     if (skillSearch) skillSearch.placeholder = t('skills.search');
-    if (state.view === 'skills') loadSkillCatalog();
+    if (state.skillCatalog.skills?.length) {
+      state.skillCatalogRequested = false;
+      loadSkillCatalog({ silent: true });
+    }
     $('#btn-mobile-search')?.setAttribute('aria-label', t('top.search'));
     if ($('#btn-mobile-search')) {
       const shortcut = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl+K';

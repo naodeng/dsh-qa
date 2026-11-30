@@ -463,3 +463,34 @@ test('dashboard calendar hugs its content and project columns stay aligned', asy
   expect(layout.cells).toHaveLength(4);
   layout.head.forEach((left, index) => expect(Math.abs(left - layout.cells[index])).toBeLessThanOrEqual(2));
 });
+
+test('embedded dashboard rail keeps only project, model and stage (browser simulation)', async ({ page, request }) => {
+  const project = (await (await request.post('/api/projects', { data: { title: `Rail 聚焦-${Date.now()}`, createWorkspace: false } })).json()).project;
+  await page.setViewportSize({ width: 1498, height: 1000 });
+  await page.goto('/');
+  await page.locator('#dashboard-cases .case-overview-row').filter({ hasText: project.title }).first().locator('[data-project-context]').click();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.body.classList.remove('dsh-standalone'));
+  const rail = page.locator('#dashboard-copilot');
+  await expect(rail).toBeVisible();
+  await expect(page.locator('#dashboard-context-label')).toBeHidden();
+  await expect(page.locator('.dashboard-radar')).toBeHidden();
+  await expect(page.locator('#chat-head-title')).toContainText(project.title);
+  await expect(page.locator('#chat-head-meta')).toContainText(project.projectKey);
+  const layout = await page.evaluate(() => {
+    const model = document.querySelector('#dashboard-copilot .model-switch');
+    const actions = [...document.querySelectorAll('#dashboard-copilot .dashboard-copilot-actions .btn')];
+    return {
+      model: Math.round(model.getBoundingClientRect().height),
+      modelWidth: Math.round(model.getBoundingClientRect().width),
+      actions: actions.map((el) => Math.round(el.getBoundingClientRect().height)),
+      labels: actions.map((el) => el.getAttribute('aria-label')),
+      overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    };
+  });
+  expect(layout.model).toBe(32);
+  expect(layout.modelWidth).toBe(180);
+  expect(new Set(layout.actions)).toEqual(new Set([28]));
+  expect(layout.labels).toEqual(expect.arrayContaining(['全屏对话', '新对话']));
+  expect(layout.overflow).toBeLessThanOrEqual(1498);
+});

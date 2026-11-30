@@ -146,20 +146,21 @@ export function createSkillsService({
       }
     } catch { /* fall through to the CDN mirror */ }
 
-    if (!entries) {
+    let parsed = parseRepositoryTree(entries || []);
+    if (!parsed.length) {
       try {
         const indexResponse = await fetchImpl(INDEX_URL, { headers: { 'User-Agent': 'dsh-qa' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
         if (indexResponse.ok) {
           const index = await indexResponse.text();
           entries = [...index.matchAll(/\.\.\/\.\.\/skills\/(zh|en)\/(testing-types|testing-workflows|skill-engineering)\/([a-z0-9][a-z0-9-]*)\//g)]
             .map(([, lang, categoryId, name]) => ({ path: `skills/${lang}/${categoryId}/${name}/SKILL.md`, type: 'blob', mode: '100644' }));
+          parsed = parseRepositoryTree(entries);
         }
       } catch { /* both repository sources failed */ }
     }
 
-    if (!entries) throw repositoryError();
-    repositoryCache = parseRepositoryTree(entries);
-    if (!repositoryCache.length) throw repositoryError();
+    if (!parsed.length) throw repositoryError();
+    repositoryCache = parsed;
     repositoryFetchedAt = Date.now();
     return repositoryCache;
   }

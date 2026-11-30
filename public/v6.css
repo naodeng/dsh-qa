@@ -334,11 +334,8 @@ html[data-theme="dark"] .skill-card { background: var(--v6-panel); border-color:
 }
 @media (max-width: 1180px) {
   .topbar-chat span { display: none; }
-  .metric-grid { gap: 10px; }
-  .metric-card { padding: 12px; }
 }
 @media (max-width: 960px) {
-  .dashboard-copilot { display: none; }
   #view-dashboard .dashboard-page { padding: 16px; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -662,7 +659,7 @@ body.project-detail-open #app-shell { height: calc(100% - 60px); }
 /* desktop dashboard occupancy */
 body.dsh-standalone #dashboard-copilot { display: none; }
 .case-overview-panel { grid-column: 1 / -1; }
-.service-status.standalone { background: var(--v6-panel-soft); color: var(--v6-muted); border-color: var(--v6-line); }
+.service-status.standalone { background: var(--v6-page); color: var(--v6-muted); border-color: var(--v6-line); }
 .service-status.standalone i { background: var(--v6-faint); }
 
 /* form modals: keep the submit action visible while the fields scroll */
