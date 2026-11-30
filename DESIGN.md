@@ -216,6 +216,14 @@ A page is visually complete when:
 
 Pixel snapshots are not committed; evidence comes from rendered-page review and stable computed-style, geometry, visibility, and overflow assertions. Independent-browser checks are labelled as such and are not presented as DSH host verification.
 
+### Interaction & Accessibility
+
+The assistant composer sends on Enter only when the input method is not composing; Shift+Enter inserts a newline. A busy turn disables the composer and send control, exposes a named stop control, and marks the transcript busy without moving layout. The transcript is a polite live log so new DSH output is announced, while message authors and kinds remain distinguishable.
+
+Project detail section tabs expose tablist/tab/tabpanel semantics, keep the active tab in the tab order, and move with Left/Right arrows. A skip link reaches the main work area. Icon-only controls have accessible names; form labels are programmatically associated with their fields; inline validation and recovery messages are announced.
+
+Switching the dashboard chat context announces the selected project. The assistant never presents a DSH suggestion as an approved result; approvals stay in the gate decision surface with approver, timestamp and note.
+
 ## Revision Notes
 
-- 2026-11-30: Added the Contract Additions above, normalised the functional type floor to 12px, the icon family to 18px/1.8px, control heights to 28/32/36px, page title to 28px, and unified page insets (24px desktop / 16px side panel). Clarified scroll ownership, overlay behaviour, long-content handling, and the phone entity-title exception (22px).
+- 2026-11-30: Added the Contract Additions above, normalised the functional type floor to 12px, the icon family to 18px/1.8px, control heights to 28/32/36px, page title to 28px, and unified page insets (24px desktop / 16px side panel). Clarified scroll ownership, overlay behaviour, long-content handling, and the phone entity-title exception (22px). Added the interaction and accessibility contract: IME-safe composition, live transcript, tab semantics, skip link, labelled forms, and context-switch feedback.

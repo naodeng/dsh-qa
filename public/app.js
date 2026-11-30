@@ -603,7 +603,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function setDashboardChatContext(id) {
     if (!id) return;
-    loadChat(id, false).then(() => { const input = $('#chat-input'); if (input?.offsetParent) input.focus(); }).catch((error) => toast(error.message, 'err'));
+    loadChat(id, false).then(() => {
+      const input = $('#chat-input');
+      if (input?.offsetParent) input.focus();
+      const project = state.activeProject;
+      if (project) toast(`${localizedText('已切换对话上下文', 'Chat context switched')}：${project.title}`, 'ok');
+    }).catch((error) => toast(error.message, 'err'));
   }
   function switchView(view) {
     if (!['dashboard', 'assistant', 'board', 'calendar', 'skills', 'project-detail'].includes(view)) return;
@@ -1974,6 +1979,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function updateChatUI() {
     const busy = state.dsh.busy || sendingMessage;
     document.body.classList.toggle('dsh-busy', busy);
+    $('#chat-msgs')?.setAttribute('aria-busy', String(busy));
     const unavailable = !state.dshEmbedded || !state.activeProjectId;
     $('#chat-input').disabled = unavailable || busy;
     $('#chat-input').placeholder = busy
@@ -2499,7 +2505,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     } : {};
     tabs.innerHTML = DETAIL_SECTIONS.map(([key, label, icon]) => {
       const count = counts[key];
-      return `<button class="tab ${state.detailTab === key ? 'active' : ''}" data-detail-tab="${key}" type="button"${state.detailTab === key ? ' aria-current="page"' : ''}><span class="tab-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span>${count > 0 ? `<span class="tab-count">${count}</span>` : ''}</button>`;
+      const active = state.detailTab === key;
+      return `<button class="tab ${active ? 'active' : ''}" id="detail-tab-${key}" data-detail-tab="${key}" type="button" role="tab" aria-selected="${active}" tabindex="${active ? 0 : -1}" aria-controls="project-detail-body"${active ? ' aria-current="page"' : ''}><span class="tab-icon" aria-hidden="true">${icon}</span><span>${t(label)}</span>${count > 0 ? `<span class="tab-count">${count}</span>` : ''}</button>`;
     }).join('');
     tabs.scrollLeft = previousScrollLeft;
     if (window.matchMedia('(max-width: 767px)').matches) {
@@ -2528,6 +2535,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const p = state.detailProject; if (!p) return;
     const body = $('#project-detail-body');
     body.setAttribute('aria-busy', 'false');
+    body.setAttribute('aria-labelledby', `detail-tab-${tab}`);
     if (body.dataset.emptyActionsBound !== 'true') {
       body.dataset.emptyActionsBound = 'true';
       body.addEventListener('click', (event) => {
@@ -3134,7 +3142,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const reminderLabel = p.assistant?.reminders === 'off' ? localizedText('关闭', 'Off') : p.assistant?.reminders === 'milestones' ? localizedText('仅里程碑', 'Milestones only') : localizedText('全部', 'All');
     const projectDetailsMarkup = `<div class="project-overview-extra-grid">
         <section class="detail-card case-info-card"><div class="detail-card-head"><div><h3>${localizedText('项目基本信息', 'Project information')}</h3></div><button class="btn sm" id="ov-add-schedule" type="button">＋ ${localizedText('新增日程', 'Add schedule')}</button></div>
-          <div class="detail-form-grid"><div class="field span-2"><label>${localizedText('项目名称', 'Project name')}</label><input id="ov-title" value="${esc(p.title)}"/></div><div class="field"><label>${localizedText('项目编号', 'Project key')}</label><input id="ov-number" value="${esc(p.projectKey)}" placeholder="${localizedText('如 PRJ-2026-001', 'e.g. PRJ-2026-001')}"/></div><div class="field"><label>${localizedText('测试阶段', 'Test stage')}</label><select id="ov-status">${options}</select></div><div class="field"><label>${localizedText('被测产品', 'Product under test')}</label><input id="ov-product" value="${esc(p.product)}" placeholder="${localizedText('尚未填写', 'Not set')}"/></div><div class="field"><label>${localizedText('测试负责人', 'Test owner')}</label><input id="ov-owner" value="${esc(p.owner)}" placeholder="${localizedText('尚未填写', 'Not set')}"/></div><div class="field span-2"><label>${localizedText('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="ov-summary" data-user-content rows="4" placeholder="${localizedText('记录测试范围、重点链路和当前进展', 'Describe scope, critical flows, and current progress')}">${esc(p.summary)}</textarea></div></div>
+          <div class="detail-form-grid"><div class="field span-2"><label for="ov-title">${localizedText('项目名称', 'Project name')}</label><input id="ov-title" value="${esc(p.title)}"/></div><div class="field"><label for="ov-number">${localizedText('项目编号', 'Project key')}</label><input id="ov-number" value="${esc(p.projectKey)}" placeholder="${localizedText('如 PRJ-2026-001', 'e.g. PRJ-2026-001')}"/></div><div class="field"><label for="ov-status">${localizedText('测试阶段', 'Test stage')}</label><select id="ov-status">${options}</select></div><div class="field"><label for="ov-product">${localizedText('被测产品', 'Product under test')}</label><input id="ov-product" value="${esc(p.product)}" placeholder="${localizedText('尚未填写', 'Not set')}"/></div><div class="field"><label for="ov-owner">${localizedText('测试负责人', 'Test owner')}</label><input id="ov-owner" value="${esc(p.owner)}" placeholder="${localizedText('尚未填写', 'Not set')}"/></div><div class="field span-2"><label for="ov-summary">${localizedText('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="ov-summary" data-user-content rows="4" placeholder="${localizedText('记录测试范围、重点链路和当前进展', 'Describe scope, critical flows, and current progress')}">${esc(p.summary)}</textarea></div></div>
         </section>
         <section class="detail-card ai-detail-card"><div class="detail-card-head"><div><h3>${localizedText('DSH 协作策略', 'DSH assistance policy')}</h3></div><i class="ai-state-dot ${p.assistant?.enabled === false ? 'off' : ''}"></i></div><strong>${aiTitle}</strong><p>${p.assistant?.enabled === false ? localizedText('DSH 只回答问题，不主动登记或推进项目。', 'DSH answers questions only and does not add records or advance the project.') : langModeDesc(p.assistant?.mode || 'full')}</p><div class="policy-facts"><span>${localizedText('自动提取', 'Auto-extract')} <b>${p.assistant?.autoExtract === false ? localizedText('关闭', 'Off') : localizedText('开启', 'On')}</b></span><span>${localizedText('流程提醒', 'Flow reminders')} <b>${reminderLabel}</b></span><span>${localizedText('对话模式', 'Chat mode')} <b>${localizedText('DSH 测试模式', 'DSH test mode')}</b></span></div><button class="btn sm wide" id="ov-policy" type="button">${localizedText('调整协作策略', 'Adjust assistance policy')} <span>→</span></button></section>
         <section class="detail-card"><div class="detail-card-head"><div><h3>${localizedText('项目成员', 'Team members')}</h3></div><span class="card-counter">${p.members.length} ${localizedText('人', 'members')}</span></div><div class="party-list">${memberRows}</div></section>
@@ -3944,11 +3952,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
           <button class="${startKind === 'project' ? 'active' : ''}" data-create-kind="project" type="button" role="tab" aria-selected="${startKind === 'project'}">${L('测试项目', 'Test project')}</button>
           <button class="${startKind === 'iteration' ? 'active' : ''}" data-create-kind="iteration" type="button" role="tab" aria-selected="${startKind === 'iteration'}">${L('测试迭代', 'Test iteration')}</button>
         </div>
-        <div class="modal-grid"><div class="field span-2"><label id="nc-title-label">${L('项目名称 *', 'Project name *')}</label><input id="nc-title" placeholder="${L('如：电商中台订单服务测试项目', 'e.g. Order service test project')}"/></div>
-        <div class="field"><label id="nc-number-label">${L('项目编号', 'Project key')}</label><input id="nc-number" placeholder="PRJ-2026-001"/></div>
-        <div class="field"><label>${L('被测产品', 'Product under test')}</label><input id="nc-product" placeholder="${L('如 电商中台 · 订单域', 'e.g. Commerce platform · Orders')}"/></div>
-        <div class="field span-2"><label>${L('测试负责人', 'Test owner')}</label><input id="nc-owner" placeholder="${L('如 张测试', 'e.g. Alex Tester')}"/></div>
-        <div class="field span-2"><label>${L('成员', 'Members')}</label><div id="nc-members" class="member-editor"></div><button class="text-btn member-add" id="nc-add-member" type="button">＋ ${L('添加成员', 'Add member')}</button></div><div class="field span-2"><label>${L('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="nc-summary" rows="3" placeholder="${L('测试范围、重点链路、风险…', 'Scope, critical paths, risks…')}"></textarea></div></div>
+        <div class="modal-grid"><div class="field span-2"><label id="nc-title-label" for="nc-title">${L('项目名称 *', 'Project name *')}</label><input id="nc-title" placeholder="${L('如：电商中台订单服务测试项目', 'e.g. Order service test project')}"/></div>
+        <div class="field"><label id="nc-number-label" for="nc-number">${L('项目编号', 'Project key')}</label><input id="nc-number" placeholder="PRJ-2026-001"/></div>
+        <div class="field"><label for="nc-product">${L('被测产品', 'Product under test')}</label><input id="nc-product" placeholder="${L('如 电商中台 · 订单域', 'e.g. Commerce platform · Orders')}"/></div>
+        <div class="field span-2"><label for="nc-owner">${L('测试负责人', 'Test owner')}</label><input id="nc-owner" placeholder="${L('如 张测试', 'e.g. Alex Tester')}"/></div>
+        <div class="field span-2"><label>${L('成员', 'Members')}</label><div id="nc-members" class="member-editor"></div><button class="text-btn member-add" id="nc-add-member" type="button">＋ ${L('添加成员', 'Add member')}</button></div><div class="field span-2"><label for="nc-summary">${L('项目摘要 / 测试范围', 'Project summary / test scope')}</label><textarea id="nc-summary" rows="3" placeholder="${L('测试范围、重点链路、风险…', 'Scope, critical paths, risks…')}"></textarea></div></div>
         <div class="field"><label>${L('DSH 辅助模式', 'DSH assistance mode')}</label><div class="mode-options"><button class="mode-option active" data-mode="full" type="button"><b>${L('全流程辅助', 'Full assistance')}</b><span>${L('主动提取、登记并提醒', 'Extract, record and remind')}</span></button><button class="mode-option" data-mode="manual" type="button"><b>${L('按需协作', 'On demand')}</b><span>${L('明确要求时才执行', 'Act only when asked')}</span></button></div></div>
         <label class="switch-row"><span class="switch-copy"><b>${L('自动提取测试要素', 'Auto-extract test facts')}</b><span>${L('从对话识别需求、用例、缺陷、里程碑与日程', 'Find requirements, cases, defects, milestones and schedule items in chat')}</span></span><input id="nc-extract" type="checkbox" checked/></label>
         <label class="switch-row"><span class="switch-copy"><b>${L('全流程提醒', 'Workflow reminders')}</b><span>${L('在首页提示临期、逾期与待审批事项', 'Show due, overdue and pending approvals on the home page')}</span></span><input id="nc-reminders" type="checkbox" checked/></label>
@@ -4373,6 +4381,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function applyLang() {
     // 更新静态 data-i18n 文本
     $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    $$('[data-i18n-placeholder]').forEach((el) => { el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)); });
+    $$('[data-i18n-aria-label]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel)); });
     // 重渲染动态区块
     renderBoard(); renderRailCases(); renderCaseList(); renderDashboard(); renderCalendars();
     if (state.activeProject) { updateChatHead(state.activeProject); renderProjectRadar(state.activeProject); }
@@ -4423,6 +4433,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     bindTablistNavigation('.triage-filter', '[data-action-filter]');
     bindTablistNavigation('.skills-filters', '[data-skill-filter]');
     bindTablistNavigation('.calendar-view-switch', '[data-cal-view]');
+    bindTablistNavigation('#project-detail-tabs', '[data-detail-tab]');
     $$('.nav-item').forEach((button) => button.addEventListener('click', () => { switchView(button.dataset.view); applyStaticCopy(); }));
     $('#btn-clear-sample-data').addEventListener('click', clearSampleData);
     $('#skills-search').addEventListener('input', (event) => { state.skillSearch = event.target.value; state.skillPage = 1; renderSkills(); });
@@ -4563,7 +4574,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       event.target.value = '';
     });
     $('#chat-input').addEventListener('input', () => { autoGrow($('#chat-input')); renderSlashSuggestions(); });
-    $('#chat-input').addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); } });
+    $('#chat-input').addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      sendMessage();
+    });
     $('#chat-model').addEventListener('change', async () => {
       if (!state.activeProjectId) return;
       try {
@@ -4622,6 +4638,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     applyTheme();
     setLang(currentLang());
     $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    $$('[data-i18n-placeholder]').forEach((el) => { el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)); });
+    $$('[data-i18n-aria-label]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel)); });
     applyStaticCopy();
     loadLayout();
     bind();

@@ -75,7 +75,7 @@ Not applicable in this repository: native iOS/Android surfaces, marketing pages,
 | Command | Result |
 |---|---|
 | `npm run test:unit` | 318 passed |
-| `npm run test:e2e` | 164 passed (152 baseline + prior feature tests + 8 new contract tests including language-switch icon retention) |
+| `npm run test:e2e` | 167 passed (152 baseline + prior feature tests + 8 visual contract tests + 3 three-page interaction/a11y tests) |
 | `git diff --check` | pass |
 | Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
 | Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
@@ -123,6 +123,8 @@ The verification uses a real Chromium render of the standalone workbench with th
 | States | overlay not clipped | pass |
 | States | loading no jitter | pass |
 | States | empty/error clear | pass |
+| States | IME composition does not submit | pass |
+| States | transcript announced; controls named; keyboard skip/tab semantics | pass |
 | Engineering | all actual pages inspected | pass |
 | Engineering | second visual review | pass |
 | Engineering | visual contract tests | pass |
@@ -131,3 +133,36 @@ The verification uses a real Chromium render of the standalone workbench with th
 | Engineering | not-verified items recorded | pass (host frame / full WCAG) |
 
 Score: **28/30**, with two partial items: real DSH host-frame verification and a full accessibility audit.
+
+## 8. Three-page production pass (2026-11-30)
+
+Scope: 测试首页, 项目详情, DSH 项目测试工作区.
+
+### Phase 0 gaps found
+
+| Priority | Page | Gap | Resolution |
+|---|---|---|---|
+| P0 | DSH workspace | Enter during Chinese IME composition submitted the prompt | composer ignores composing Enter/229; covered by a synthetic composition test |
+| P0 | DSH workspace | transcript had no live-log semantics; composer had no programmatic label; stop was an unlabeled glyph button | `role=log`/`aria-live`, aria-busy during turns, hidden `<label>`, named SVG stop |
+| P1 | 测试首页 | switching chat context had no confirmation when the chat rail was hidden | success toast names the project |
+| P1 | 项目详情 | section tabs were buttons without tab semantics or arrow navigation; 6 overview fields had visible but unassociated labels | tablist/tab/tabpanel + arrow keys; labels bound with `for`; skip link added |
+| P2 | DSH workspace | send/stop states were visual only | disabled/busy states retained, names and live region added |
+| P2 | all | no keyboard bypass of the top bar | skip link + focusable main landmark |
+| — | 项目详情 | AI suggestions vs human approval are already separated in the dashboard; gate approval carries approver/time/note | verified, no change |
+
+### Explicitly not inferred
+
+- Chat messages are not automatically classified as “DSH analysis / recommendation / pending confirmation”: the host stream does not carry that classification, and inferring it from text would risk presenting AI suggestions as human decisions. The gate and action-queue surfaces remain the authoritative in-the-loop objects.
+- Real DSH iframe and real IME candidate windows are not automated; the test uses browser simulation.
+
+### Verification added
+
+- composer ignores composing Enter and does not prevent the IME default.
+- transcript exposes `role=log`, `aria-live=polite`; composer has an accessible name; stop is named.
+- skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
+- Full run after these changes: **318 unit + 167 Playwright** (see results below).
+
+### Residual risk
+
+- The stop button is hidden when idle; its accessible name is asserted on the attribute rather than through the accessibility tree.
+- The composer is disabled in standalone mode; embedded send/stop behaviour is covered by code review and the existing host tests, not by a live host in this run.

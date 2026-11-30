@@ -1556,3 +1556,25 @@ test('用例设计阶段在需求与用例顶部推荐三个技能', async ({ pa
   await stageSkills.getByRole('button', { name: '管理 Skills' }).click();
   await expect(page.locator('#view-skills')).toBeVisible();
 });
+
+test('skip link, tablist keyboard and form labels are wired', async ({ page, request }) => {
+  const project = await seededProject(request);
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.skip-link')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+
+  await openProjectFromBoard(page, project);
+  const tabs = page.locator('#project-detail-tabs [data-detail-tab]');
+  await expect(page.locator('#project-detail-tabs')).toHaveAttribute('role', 'tablist');
+  await expect(tabs.first()).toHaveAttribute('role', 'tab');
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-detail-tab="traceability"]')).toBeFocused();
+  await expect(page.locator('#project-detail-body')).toHaveAttribute('aria-labelledby', 'detail-tab-traceability');
+
+  await page.locator('[data-detail-tab="overview"]').click();
+  await page.locator('#project-overview-extra summary').click();
+  await expect(page.getByLabel('项目名称', { exact: true })).toHaveValue(project.title);
+});

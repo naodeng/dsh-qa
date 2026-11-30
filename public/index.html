@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="v6.css"/>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
   <header id="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><span class="brand-qa">QA</span></span>
@@ -78,7 +79,7 @@
     </aside>
     <button id="rail-resizer" class="splitter splitter-rail" type="button" role="separator" tabindex="0" aria-label="调整主导航宽度" aria-orientation="vertical" aria-valuemin="64" aria-valuemax="280"><span></span></button>
 
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
       <section id="view-dashboard" class="view active">
         <div class="page-scroll dashboard-page">
           <div class="welcome-row">
@@ -181,7 +182,7 @@
             <span id="channel-note">正在连接 DSH 测试模式、模型与原生能力…</span>
             <button id="btn-dsh-capabilities" class="capability-btn" type="button"><b>⌘</b> 技能与命令 <em id="capability-count"></em></button>
           </div>
-          <div id="chat-msgs" class="chat-msgs"></div>
+          <div id="chat-msgs" class="chat-msgs" role="log" aria-live="polite" aria-relevant="additions text" aria-busy="false"></div>
           <div class="composer-wrap">
             <div class="composer-tools"><span id="assistant-mode-label">全流程辅助</span><button id="btn-assistant-policy" type="button">调整辅助策略</button></div>
             <div id="attachment-guidance" class="attachment-guidance hidden" role="status" aria-live="polite"></div>
@@ -190,8 +191,9 @@
               <button id="btn-rail-capabilities" class="composer-icon rail-capabilities" type="button" title="技能与命令" aria-label="技能与命令"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg></button>
               <button id="btn-attach" class="composer-icon" type="button" title="添加附件" aria-label="添加附件"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
               <input id="chat-file-input" class="visually-hidden" type="file" multiple aria-label="选择对话附件" />
+              <label class="visually-hidden" for="chat-input" data-i18n="chat.input.label">描述测试任务或输入技能命令</label>
               <textarea id="chat-input" rows="1" placeholder="输入任务，键入 / 选择技能或命令…"></textarea>
-              <button id="btn-stop" class="send-btn danger hidden" type="button">■</button>
+              <button id="btn-stop" class="send-btn danger hidden" type="button" aria-label="停止生成" data-i18n-aria-label="chat.stop"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></svg></button>
               <button id="btn-send" class="send-btn" type="button" aria-label="发送"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button>
             </div>
             <div id="slash-suggestions" class="slash-suggestions hidden"></div>
@@ -232,10 +234,10 @@
           <div class="project-detail-layout">
             <aside class="detail-sidebar">
               <div class="project-nav-top"><div class="project-nav-eyebrow" data-i18n="detail.nav.project">Project workspace</div><h2 id="project-nav-title" data-user-content>项目空间</h2><div id="project-nav-key" class="project-key" data-user-content></div></div>
-              <div class="project-nav-group"><div class="project-nav-caption" data-i18n="detail.nav.caption">项目</div><nav id="project-detail-tabs" class="tabs" aria-label="项目工作区分区"></nav></div>
+              <div class="project-nav-group"><div class="project-nav-caption" data-i18n="detail.nav.caption">项目</div><nav id="project-detail-tabs" class="tabs" role="tablist" aria-label="项目工作区分区"></nav></div>
               <div id="project-detail-summary" class="drawer-summary" data-user-content></div>
             </aside>
-            <section class="detail-content"><div class="detail-section-head"><div><h2 id="project-detail-title"></h2><span id="project-detail-subtitle"></span></div></div><div id="project-detail-body" class="tab-body"></div></section>
+            <section class="detail-content"><div class="detail-section-head"><div><h2 id="project-detail-title"></h2><span id="project-detail-subtitle"></span></div></div><div id="project-detail-body" class="tab-body" role="tabpanel"></div></section>
             <aside id="project-inspector" class="project-inspector" aria-label="项目上下文检视器"></aside>
           </div>
         </div>

@@ -237,3 +237,29 @@ test.describe('DSH 测试对话页', () => {
     }
   });
 });
+
+test('输入法组合输入时按回车不会发送消息', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    const input = document.querySelector('#chat-input');
+    const before = document.querySelectorAll('.toast').length;
+    input.value = '测试需求';
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    const event = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229, bubbles: true, cancelable: true });
+    const dispatchResult = input.dispatchEvent(event);
+    return { value: input.value, toasts: document.querySelectorAll('.toast').length - before, dispatchResult };
+  });
+  expect(result.value).toBe('测试需求');
+  expect(result.toasts).toBe(0);
+  // A composing Enter must not be consumed as submit.
+  expect(result.dispatchResult).toBe(true);
+});
+
+test('对话输入、日志与停止按钮具备可访问语义', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#chat-msgs')).toHaveAttribute('role', 'log');
+  await expect(page.locator('#chat-msgs')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.getByLabel('描述测试任务或输入技能命令')).toHaveCount(1);
+  await expect(page.locator('#btn-stop')).toHaveAttribute('aria-label', '停止生成');
+  await expect(page.locator('#btn-send')).toHaveAttribute('aria-label', '发送');
+});

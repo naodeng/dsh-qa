@@ -1632,3 +1632,13 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
 @media (max-width: 960px) { .panel-head { padding: 16px 16px 8px; } }
 #view-project-detail .project-detail-head { padding-top: 16px; }
 #settings-modal .language-option { height: 32px; min-height: 32px; }
+
+/* keyboard bypass + focused main landmark */
+.skip-link {
+  position: fixed; left: 12px; top: -56px; z-index: 100;
+  padding: 8px 12px; border-radius: 8px;
+  background: var(--v6-blue); color: #fff; font-size: 13px; text-decoration: none;
+  transition: top 120ms var(--ease-out, ease-out);
+}
+.skip-link:focus { top: 8px; outline: 2px solid #fff; outline-offset: -4px; }
+#main-content:focus-visible { outline: 2px solid var(--v6-blue); outline-offset: -2px; }
