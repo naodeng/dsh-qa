@@ -79,12 +79,10 @@ test('v6 assistant typography and touch targets stay aligned', async ({ page }) 
   await page.locator('[data-view-jump="assistant"]:visible').first().click();
   const desktop = await page.evaluate(() => ({
     title: getComputedStyle(document.querySelector('#chat-head-title')).fontSize,
-    mode: getComputedStyle(document.querySelector('.chat-mode-label')).fontSize,
     modelHeight: document.querySelector('.model-switch').getBoundingClientRect().height,
     input: getComputedStyle(document.querySelector('#chat-input')).fontSize,
   }));
   expect(desktop.title).toBe('20px');
-  expect(desktop.mode).toBe('12px');
   expect(desktop.modelHeight).toBe(32);
   expect(desktop.input).toBe('12.5px');
 

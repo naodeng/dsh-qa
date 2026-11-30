@@ -185,4 +185,4 @@ The embedded dashboard rail repeated the project name/key/stage in three bands (
 - model selector;
 - compact icon-only full-screen and new-chat actions.
 
-The radar strip, duplicate context label, product line and duplicate test-mode label are hidden in the rail; counts and policy remain available in the full DSH workspace. Verified by a browser simulation of the embedded rail at 1498px; the live DSH host frame remains **Not Verified**.
+The radar strip, duplicate context label, product line and duplicate test-mode label are hidden in the rail; counts and policy remain available in the full DSH workspace. The same duplicate `DSH 测试模式` line was removed from the full workspace header: the runtime status bar remains the single place for connection/mode/model/skills/commands. Verified by a browser simulation of the embedded rail at 1498px; the live DSH host frame remains **Not Verified**.
