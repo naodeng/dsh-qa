@@ -426,7 +426,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function renderSkills() {
     const list = $('#skills-list');
     if (!list) return;
-    const skills = state.skillCatalog.skills || [];
+    const categoryOrder = { type: 0, workflow: 1, plus: 2, 'dsh-installed': 3 };
+    const skills = [...(state.skillCatalog.skills || [])].sort((a, b) => (categoryOrder[a.categoryId] ?? 99) - (categoryOrder[b.categoryId] ?? 99));
     const showOther = Boolean(state.skillShowOther);
     const defaultSkills = showOther ? skills : skills.filter((skill) => !(skill.installedOnly || skill.availableInRepository === false));
     $('#skills-count').textContent = defaultSkills.length;
