@@ -365,6 +365,7 @@ test.describe('首页', () => {
         body: document.body.scrollWidth <= document.body.clientWidth + 1,
       }));
       expect(overflow.document && overflow.body).toBe(true);
+      await expect(page.locator('#btn-settings')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       const settingsColors = await page.locator('#btn-settings').evaluate((button) => {
         const style = getComputedStyle(button);
         return { color: style.color, background: style.backgroundColor };

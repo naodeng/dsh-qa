@@ -803,3 +803,11 @@ body.dsh-standalone #view-assistant .model-reminder { color: var(--v6-muted); ba
   .global-search { display: none !important; }
   #btn-mobile-search { display: inline-flex; }
 }
+
+/* prevent host style bleed from widening board cards past their column */
+#view-board .board { column-gap: 16px; }
+#view-board .col { min-width: 0; }
+#view-board .col-cards { min-width: 0; overflow-x: hidden; }
+#view-board .card { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+#view-board .card-top, #view-board .card-badges, #view-board .card-foot, #view-board .card-title { min-width: 0; }
+#view-board .card-title { overflow-wrap: anywhere; }

@@ -51,11 +51,12 @@ test('v6 1024 desktop keeps the two-column dashboard and readable board cards', 
   const board = await page.evaluate(() => {
     const card = document.querySelector('#board .card');
     const col = document.querySelector('#board .col');
-    return { cardTitle: getComputedStyle(card.querySelector('.card-title')).fontSize, cursor: getComputedStyle(card).cursor, colWidth: col.getBoundingClientRect().width, emptyHint: document.querySelector('.empty-col small')?.textContent };
+    return { cardTitle: getComputedStyle(card.querySelector('.card-title')).fontSize, cursor: getComputedStyle(card).cursor, colWidth: col.getBoundingClientRect().width, cardWidth: card.getBoundingClientRect().width, emptyHint: document.querySelector('.empty-col small')?.textContent };
   });
   expect(board.cardTitle).toBe('13px');
   expect(board.cursor).toBe('grab');
   expect(board.colWidth).toBeGreaterThanOrEqual(209);
+  expect(board.cardWidth).toBeLessThanOrEqual(board.colWidth - 10);
   expect(board.emptyHint).toContain('拖动卡片');
 });
 

@@ -84,6 +84,7 @@ test('returning from project detail restores board and column scroll positions',
     }
   }
 
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: '项目看板' }).click();
   const scrollPositions = await page.locator('#board').evaluate((board) => {
