@@ -218,6 +218,8 @@ Pixel snapshots are not committed; evidence comes from rendered-page review and 
 
 ### Interaction & Accessibility
 
+The command palette is a combobox/listbox: arrow keys move an announced active option, Enter opens it, and Escape closes. On phones, chat-head project actions collapse to named icon buttons so the model selector and actions stay on one 32px row.
+
 The assistant composer sends on Enter only when the input method is not composing; Shift+Enter inserts a newline. A busy turn disables the composer and send control, exposes a named stop control, and marks the transcript busy without moving layout. The transcript is a polite live log so new DSH output is announced, while message authors and kinds remain distinguishable.
 
 Stage recommendations are ranked from the actual Skill catalog; their titles, descriptions and install state come from that data, never from fixture names. Project detail section tabs expose tablist/tab/tabpanel semantics, keep the active tab in the tab order, and move with Left/Right arrows. A skip link reaches the main work area. Icon-only controls have accessible names; form labels are programmatically associated with their fields; inline validation and recovery messages are announced.

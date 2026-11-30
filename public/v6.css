@@ -1648,3 +1648,15 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
 .stage-skill { padding: 12px; border-radius: 8px; }
 .stage-skill code { font-size: 12px; }
 .stage-skills-note { margin: 10px 0 0; color: var(--v6-muted); font-size: 12px; line-height: 1.5; }
+
+/* phone chat head: keep the project actions on one row */
+@media (max-width: 560px) {
+  #btn-case-detail span, #btn-case-workspace span { display: none; }
+  #btn-case-detail, #btn-case-workspace { width: 32px; min-width: 32px; padding: 0; justify-content: center; }
+}
+@media (max-width: 560px) {
+  #view-assistant .model-switch { height: 32px; padding: 0 8px; }
+  #view-assistant .model-switch > span { display: none; }
+  #view-assistant .model-switch select { flex: 1; width: auto; min-width: 0; max-width: none; }
+}
+.stage-skill b, .stage-skill code, .skill-card code { overflow-wrap: anywhere; }

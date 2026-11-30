@@ -75,7 +75,7 @@ Not applicable in this repository: native iOS/Android surfaces, marketing pages,
 | Command | Result |
 |---|---|
 | `npm run test:unit` | 318 passed |
-| `npm run test:e2e` | 167 passed (152 baseline + prior feature tests + 8 visual contract tests + 3 three-page interaction/a11y tests) |
+| `npm run test:e2e` | 168 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, and command-palette semantics) |
 | `git diff --check` | pass |
 | Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
 | Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
@@ -117,6 +117,7 @@ The verification uses a real Chromium render of the standalone workbench with th
 | Host | composer reachable | pass |
 | Host | no global horizontal scroll | pass |
 | Host | phone capability retained | pass |
+| Host | command palette announced and arrow-selectable | pass |
 | States | light/dark/system | pass |
 | States | hover/active/focus-visible | pass |
 | States | long text safe | pass |
@@ -150,6 +151,8 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 | P2 | all | no keyboard bypass of the top bar | skip link + focusable main landmark |
 | P1 | 项目详情 | design-stage recommendations were hardcoded names/descriptions, including a skill absent from the catalog | recommendations rank the real catalog, use its titles/descriptions/install state, and fall back to real type skills |
 | P2 | Skills / project search | search inputs had only placeholders, so their accessible name was empty | `aria-label` bound to existing i18n search copy |
+| P2 | Command palette | arrow keys changed selection but the field did not expose combobox/listbox semantics | `role=combobox`/`listbox`/`option`, `aria-activedescendant`, `aria-selected` |
+| P2 | DSH chat head at 390px | the second project action wrapped onto its own row and the model box was 44px while actions were 32px | project actions become named 32px icon buttons; model selector is 32px with full model name in its title |
 | — | 项目详情 | AI suggestions vs human approval are already separated in the dashboard; gate approval carries approver/time/note | verified, no change |
 
 ### Explicitly not inferred
@@ -163,7 +166,8 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 - transcript exposes `role=log`, `aria-live=polite`; composer has an accessible name; stop is named.
 - skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
 - Stage recommendation test now resolves the API catalog and asserts every recommended code exists there; the previously asserted `requirement-to-test` fixture name is gone.
-- Full run after these changes: **318 unit + 167 Playwright** (see results below).
+- The previous 44px phone model-select assertion encoded the wrap defect; it now asserts 32px for the model selector and both project actions, so the toolbar cannot regress to two rows.
+- Full run after these changes: **318 unit + 168 Playwright** (see results below).
 
 ### Residual risk
 

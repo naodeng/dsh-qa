@@ -90,7 +90,12 @@ test('v6 assistant typography and touch targets stay aligned', async ({ page }) 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(250);
-  expect(await page.locator('.model-switch').evaluate((element) => element.getBoundingClientRect().height)).toBe(44);
+  const phone = await page.evaluate(() => ({
+    model: document.querySelector('.model-switch').getBoundingClientRect().height,
+    actions: ['#btn-case-detail', '#btn-case-workspace'].map((selector) => document.querySelector(selector).getBoundingClientRect().height),
+  }));
+  expect(phone.model).toBe(32);
+  expect(new Set(phone.actions)).toEqual(new Set([32]));
 });
 
 test('v6 pages do not overflow at desktop, tablet or phone widths', async ({ page }) => {
@@ -377,4 +382,19 @@ test('language switching keeps action icons and updates their labels', async ({ 
   for (const id of ['btn-project-detail-folder', 'btn-project-detail-edit', 'btn-project-detail-settings', 'btn-project-detail-delete']) {
     await expect(page.locator(`#${id} svg`)).toHaveCount(1);
   }
+});
+
+test('command palette exposes combobox/listbox semantics and arrow selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  const input = page.locator('#cmd-input');
+  await expect(input).toHaveAttribute('role', 'combobox');
+  await input.focus();
+  await expect(page.locator('#cmd-results')).toHaveAttribute('role', 'listbox');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'cmd-option-0');
+  await page.keyboard.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'cmd-option-1');
+  await expect(page.locator('#cmd-option-1')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
 });

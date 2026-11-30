@@ -1292,6 +1292,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     }).join('')}</optgroup>`).join('');
     if (!hasCurrent) select.insertAdjacentHTML('afterbegin', `<option value="${esc(currentValue)}">${esc(models.current.model)} · 当前</option>`);
     select.value = currentValue;
+    select.title = select.selectedOptions[0]?.textContent || currentValue;
     select.disabled = !models.routable && !models.groups.length;
     $('#model-switch').title = `DSH 原生会话模型 · ${models.current.provider}`;
   }
@@ -3243,7 +3244,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       if (skill.installed) score += 1;
       return { skill, score };
     }).filter((item) => item.score > 0);
-    scored.sort((a, b) => b.score - a.score || a.skill.title.localeCompare(b.skill.title, currentLang() === 'en' ? 'en' : 'zh'));
+    scored.sort((a, b) => b.score - a.score || String(a.skill.title || a.skill.name).localeCompare(String(b.skill.title || b.skill.name), currentLang() === 'en' ? 'en' : 'zh'));
     const picks = scored.slice(0, 3).map((item) => item.skill);
     if (picks.length < 3) {
       const rest = catalog.filter((skill) => !picks.includes(skill) && skill.categoryId === 'type');
@@ -3254,7 +3255,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   function stageSkillAction(skill) {
     if (skill.installed) return `<button class="btn sm" type="button" data-insert-skill="${esc(skill.name)}">${esc(localizedText('插入对话', 'Insert in chat'))}</button>`;
     if (skill.availableInRepository === true) return `<button class="btn sm" type="button" data-install-stage-skill="${esc(skill.name)}">${esc(localizedText('安装', 'Install'))}</button>`;
-    return `<a class="btn sm" href="${esc(skill.siteUrl || '#')}" target="_blank" rel="noreferrer">${esc(localizedText('查看详情', 'View details'))}</a>`;
+    if (skill.siteUrl) return `<a class="btn sm" href="${esc(skill.siteUrl)}" target="_blank" rel="noreferrer">${esc(localizedText('查看详情', 'View details'))}</a>`;
+    return `<span class="skill-unavailable">${esc(localizedText('暂不可用', 'Unavailable'))}</span>`;
   }
   function renderStageSkills(p) {
     if (!STAGE_SKILL_MATCHERS[p?.status]) return '';
@@ -3826,8 +3828,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function openCommandPalette() {
     const modal = modalShell(localizedText('搜索与跳转', 'Search & jump'), localizedText('搜索项目、页面或动作', 'Search projects, pages, or actions'), `
-      <div class="cmd-palette-search"><input id="cmd-input" type="search" placeholder="${esc(localizedText('输入项目名、页面或动作…', 'Type a project, page, or action…'))}"/></div>
-      <div id="cmd-results" class="cmd-results"></div>
+      <div class="cmd-palette-search"><input id="cmd-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="cmd-results" aria-label="${esc(localizedText('搜索项目、页面或动作', 'Search projects, pages, or actions'))}" placeholder="${esc(localizedText('输入项目名、页面或动作…', 'Type a project, page, or action…'))}"/></div>
+      <div id="cmd-results" class="cmd-results" role="listbox" aria-label="${esc(localizedText('搜索结果', 'Search results'))}"></div>
       <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd>${esc(localizedText('选择', 'Select'))}</span><span><kbd>Enter</kbd>${esc(localizedText('打开', 'Open'))}</span><span><kbd>Esc</kbd>${esc(localizedText('关闭', 'Close'))}</span></div>`);
     modal.id = 'cmd-palette';
     const input = $('#cmd-input', modal);
@@ -3845,9 +3847,9 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const allProjects = [...state.cards.values()].sort((a, b) => String(b.lastActivityAt || '').localeCompare(String(a.lastActivityAt || '')));
     const paint = () => {
       const q = (input.value || '').trim().toLowerCase();
-      const pageRows = pages.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([view, title, sub]) => `<button class="cmd-row" type="button" data-cmd-view="${view}"><span>${esc(title)}</span><small>${esc(sub)}</small></button>`);
-      const actionRows = actions.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([action, title, sub]) => `<button class="cmd-row" type="button" data-cmd-action="${action}"><span>${esc(title)}</span><small>${esc(sub || localizedText('动作', 'Action'))}</small></button>`);
-      const projectRows = allProjects.filter((p) => !q || `${p.title} ${p.projectKey}`.toLowerCase().includes(q)).slice(0, 8).map((p) => `<button class="cmd-row" type="button" data-cmd-project="${esc(p.id)}"><span>${esc(p.title)}</span><small>${esc(p.projectKey || '')} · ${esc(columnOf(p)?.title || p.status)}</small></button>`);
+      const pageRows = pages.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([view, title, sub]) => `<button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-view="${view}"><span>${esc(title)}</span><small>${esc(sub)}</small></button>`);
+      const actionRows = actions.filter(([, title]) => !q || title.toLowerCase().includes(q)).map(([action, title, sub]) => `<button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-action="${action}"><span>${esc(title)}</span><small>${esc(sub || localizedText('动作', 'Action'))}</small></button>`);
+      const projectRows = allProjects.filter((p) => !q || `${p.title} ${p.projectKey}`.toLowerCase().includes(q)).slice(0, 8).map((p) => `<button class="cmd-row" type="button" role="option" aria-selected="false" data-cmd-project="${esc(p.id)}"><span>${esc(p.title)}</span><small>${esc(p.projectKey || '')} · ${esc(columnOf(p)?.title || p.status)}</small></button>`);
       const sections = [];
       if (pageRows.length) sections.push(`<div class="cmd-group"><b>${esc(localizedText('页面', 'Pages'))}</b>${pageRows.join('')}</div>`);
       if (actionRows.length) sections.push(`<div class="cmd-group"><b>${esc(localizedText('动作', 'Actions'))}</b>${actionRows.join('')}</div>`);
@@ -3865,7 +3867,13 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const rows = () => $$('.cmd-row', results);
     const highlight = () => {
       const items = rows();
-      items.forEach((row, index) => row.classList.toggle('cmd-active', index === activeIndex));
+      items.forEach((row, index) => {
+        row.id = `cmd-option-${index}`;
+        row.classList.toggle('cmd-active', index === activeIndex);
+        row.setAttribute('aria-selected', String(index === activeIndex));
+      });
+      if (items[activeIndex]) input.setAttribute('aria-activedescendant', items[activeIndex].id);
+      else input.removeAttribute('aria-activedescendant');
       items[activeIndex]?.scrollIntoView({ block: 'nearest' });
     };
     input.addEventListener('input', () => { activeIndex = 0; paint(); highlight(); });
@@ -4635,6 +4643,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       sendMessage();
     });
     $('#chat-model').addEventListener('change', async () => {
+      const modelSelect = $('#chat-model');
+      modelSelect.title = modelSelect.selectedOptions[0]?.textContent || modelSelect.value;
       if (!state.activeProjectId) return;
       try {
         const selected = parseDshModelValue($('#chat-model').value);
