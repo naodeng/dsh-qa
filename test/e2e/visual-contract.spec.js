@@ -409,20 +409,24 @@ test('chat header prioritises the project name without crowding its actions', as
   await page.waitForTimeout(500);
   const desktop = await page.evaluate(() => {
     const title = document.querySelector('#chat-head-title');
+    const titleBlock = document.querySelector('.chat-title-block');
     const actions = document.querySelector('.chat-head-actions');
+    const active = document.querySelector('.case-item.active');
     const buttons = ['#btn-case-detail', '#btn-case-workspace'].map((selector) => Math.round(document.querySelector(selector).getBoundingClientRect().height));
     return {
-      truncated: title.scrollWidth > title.clientWidth + 2,
-      actionsTop: actions.getBoundingClientRect().top,
-      titleBottom: title.getBoundingClientRect().bottom,
+      truncated: title.scrollWidth > title.clientWidth + 2 || title.scrollHeight > title.clientHeight + 2,
+      titleRight: titleBlock.getBoundingClientRect().right,
+      actionsLeft: actions.getBoundingClientRect().left,
       model: Math.round(document.querySelector('.model-switch').getBoundingClientRect().height),
       buttons,
+      activeFill: active ? getComputedStyle(active).backgroundColor : '',
     };
   });
   expect(desktop.truncated).toBe(false);
-  expect(desktop.actionsTop).toBeGreaterThan(desktop.titleBottom);
+  expect(desktop.titleRight).toBeLessThanOrEqual(desktop.actionsLeft + 1);
   expect(desktop.model).toBe(32);
   expect(new Set(desktop.buttons)).toEqual(new Set([32]));
+  expect(desktop.activeFill).not.toBe('rgba(0, 0, 0, 0)');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(250);

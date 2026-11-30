@@ -220,7 +220,7 @@ Pixel snapshots are not committed; evidence comes from rendered-page review and 
 
 The command palette is a combobox/listbox: arrow keys move an announced active option, Enter opens it, and Escape closes. On phones, chat-head project actions collapse to named icon buttons so the model selector and actions stay on one 32px row.
 
-The project name in the DSH workspace header is the primary context. When the chat pane is narrower than the sidebar layout expects, the title block keeps the full row and the model selector/actions wrap below it; the project name is not sacrificed to action crowding. Selected project rows use a quiet tint and one-pixel inset edge, never a floating-card shadow.
+The project name in the DSH workspace header is the primary context. At tablet/desktop pane widths it shares one row with a compact model selector and icon-only project actions; the title may wrap to two lines rather than ellipsize. Only below 560px do the actions move to a full second row, with the mobile pane controls staying beside the title. Selected project rows use the existing soft accent tint with no border or elevation.
 
 The assistant composer sends on Enter only when the input method is not composing; Shift+Enter inserts a newline. A busy turn disables the composer and send control, exposes a named stop control, and marks the transcript busy without moving layout. The transcript is a polite live log so new DSH output is announced, while message authors and kinds remain distinguishable.
 

@@ -153,8 +153,8 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 | P2 | Skills / project search | search inputs had only placeholders, so their accessible name was empty | `aria-label` bound to existing i18n search copy |
 | P2 | Command palette | arrow keys changed selection but the field did not expose combobox/listbox semantics | `role=combobox`/`listbox`/`option`, `aria-activedescendant`, `aria-selected` |
 | P2 | DSH chat head at 390px | the second project action wrapped onto its own row and the model box was 44px while actions were 32px | project actions become named 32px icon buttons; model selector is 32px with full model name in its title |
-| P1 | DSH workspace header | the project name was ellipsized while the model selector and two actions consumed the row; at 1440 with both side panels open the title lost its context | the header is a pane container: title/meta keep a full row, actions wrap below, and the model keeps 260px; mobile actions stay on the title row |
-| P2 | Project sidebar selected row | the active item used an elevated card shadow and a 9px radius, unlike the quiet list surface | active state is a subtle tint with a one-pixel inset edge with an 8px radius; no elevation |
+| P1 | DSH workspace header | the project name was ellipsized while the model selector and two actions consumed the row; at 1440 with both side panels open the title lost its context | the header is a pane container: title and compact actions share one row, the title wraps to two lines instead of ellipsizing, project actions are named 32px icons, and the model keeps a 200px label-free selector; below 560px actions move to a second row |
+| P2 | Project sidebar selected row | the active item used an elevated card shadow and a 9px radius, unlike the quiet list surface | active state is the existing soft accent tint with an 8px radius; no border or elevation |
 | — | 项目详情 | AI suggestions vs human approval are already separated in the dashboard; gate approval carries approver/time/note | verified, no change |
 
 ### Explicitly not inferred
