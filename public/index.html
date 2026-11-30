@@ -91,8 +91,6 @@
             <button id="btn-clear-sample-data" class="btn subtle sm" type="button" data-i18n="sampleData.clear">清理示例数据</button>
           </div>
 
-          <div id="metric-cards" class="metric-grid"></div>
-
           <div class="dashboard-grid">
             <section class="panel attention-panel">
               <div class="panel-head"><div><h2 data-i18n="panel.attention">需要你处理</h2><p data-i18n="panel.attentionSub">按风险和截止时间排序的 QA 分诊队列</p></div><div class="panel-head-actions"><div class="triage-filter" role="tablist" aria-label="行动筛选"><button class="active" data-action-filter="all" type="button" role="tab" aria-selected="true" data-i18n="action.filterAll">全部</button><button data-action-filter="overdue" type="button" role="tab" aria-selected="false" data-i18n="action.filterOverdue">仅逾期/阻断</button></div><button class="text-btn" data-action-desk-open type="button" data-i18n="action.openDesk">打开行动台</button></div></div>
@@ -105,6 +103,7 @@
               <div id="mini-agenda" class="mini-agenda"></div>
             </section>
 
+            <div id="metric-cards" class="metric-grid"></div>
             <section class="panel case-overview-panel">
               <div class="panel-head"><div><h2 data-i18n="panel.activeProjects">在办项目</h2><p data-i18n="panel.activeProjectsSub">按最近活动排序，点击进入 DSH 测试空间</p></div><button class="text-btn" data-view-jump="board" type="button" data-i18n="panel.openBoard">打开看板</button></div>
               <div class="case-table-head"><span>项目</span><span>阶段</span><span>风险 / 用例</span><span>最近活动</span></div>
@@ -152,6 +151,7 @@
             </div>
             <label class="skills-show-other"><input id="skills-show-other" type="checkbox"/> <span data-i18n="skills.showOther">显示其他 QA Skills</span> <b id="skills-other-count" class="skills-other-count"></b></label>
             <button id="skills-clear" class="text-btn hidden" type="button">清除筛选</button>
+          </div>
           </div>
           <div id="skills-list" class="skills-list"></div>
           <div id="skills-pagination" class="skills-pagination"></div>

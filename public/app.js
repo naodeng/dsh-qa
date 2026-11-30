@@ -14,6 +14,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   const localizedText = (zh, en) => currentLang() === 'en' ? en : zh;
   const englishCount = (count, singular, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
   const SKILL_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/></svg>';
+  const SKILL_ICONS = {
+    type: SKILL_ICON,
+    workflow: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h14"/><path d="m3 5 .5.5L4.5 4M3 12l.5.5L4.5 11M3 19l.5.5L4.5 18"/></svg>',
+    plus: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    'dsh-installed': '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  };
   const FEED_ICON = { req: '需', tc: '例', defect: '缺', milestone: '里', report: '报', knowledge: '知', minute: '纪', gate: '审', event: '程', member: '人', transition: '转', tool: 'AI', case: '项', run: '跑', chat: '问' };
   const REQ_KIND_CN = { functional: '功能需求', nonfunctional: '非功能需求', risk: '风险点', issue: '问题' };
   const TC_KIND_CN = { functional: '功能', boundary: '边界', interface: '接口', ui: '界面', performance: '性能', security: '安全', compat: '兼容', other: '其他' };
@@ -467,8 +473,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         ? `<button class="btn subtle sm skill-uninstall" type="button" data-uninstall-skill="${esc(skill.name)}" ${state.uninstallingSkill === skill.name ? 'disabled' : ''}>${state.uninstallingSkill === skill.name ? esc(t('skills.uninstalling')) : esc(t('skills.uninstall'))}</button>`
         : skill.availableInRepository !== true
           ? `<span class="skill-unavailable" title="${esc(localizedText('Skill 仓库暂时不可用；可先浏览官网目录。', 'The skill repository is unavailable; browse the website catalog meanwhile.'))}">${esc(t('skills.unavailableInstall'))}</span>`
-          : `<button class="btn primary sm skill-install" type="button" data-skill-name="${esc(skill.name)}" ${state.installingSkill === skill.name ? 'disabled' : ''}>${state.installingSkill === skill.name ? esc(t('skills.installing')) : esc(t('skills.install'))}</button>`;
-      return `<article class="skill-card"><div class="skill-card-head"><span class="skill-mark">${SKILL_ICON}</span><div><h3>${esc(skill.title)}</h3><code>${esc(skill.name)}</code></div></div><p>${esc(skill.description)}</p><div class="skill-card-foot"><span>${esc(skill.category)}</span><a class="skill-detail" href="${esc(skill.siteUrl)}" target="_blank" rel="noreferrer">${esc(t('skills.details'))} →</a>${action}</div></article>`;
+          : `<button class="btn sm skill-install" type="button" data-skill-name="${esc(skill.name)}" ${state.installingSkill === skill.name ? 'disabled' : ''}>${state.installingSkill === skill.name ? esc(t('skills.installing')) : esc(t('skills.install'))}</button>`;
+      return `<article class="skill-card"><div class="skill-card-head"><span class="skill-mark">${SKILL_ICONS[skill.categoryId] || SKILL_ICON}</span><div><h3>${esc(skill.title)}</h3><code>${esc(skill.name)}</code></div></div><p>${esc(skill.description)}</p><div class="skill-card-foot"><span>${esc(skill.category)}</span><a class="skill-detail" href="${esc(skill.siteUrl)}" target="_blank" rel="noreferrer">${esc(t('skills.details'))} →</a>${action}</div></article>`;
     };
     const pageSize = 24;
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -1198,8 +1204,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', `${currentLang() === 'en' ? 'Open project' : '打开项目'}：${card.title}`);
     el.innerHTML = cardHtml(card);
-    el.addEventListener('dragstart', (event) => { state.justDragged = true; el.classList.add('dragging'); event.dataTransfer.setData('text/projectid', card.id); setTimeout(() => { state.justDragged = false; }, 300); });
-    el.addEventListener('dragend', () => el.classList.remove('dragging'));
+    el.addEventListener('dragstart', (event) => { state.justDragged = true; el.classList.add('dragging'); document.body.classList.add('board-dragging'); event.dataTransfer.setData('text/projectid', card.id); setTimeout(() => { state.justDragged = false; }, 300); });
+    el.addEventListener('dragend', () => { el.classList.remove('dragging'); document.body.classList.remove('board-dragging'); });
     $('[data-card-preview]', el).addEventListener('click', (event) => { event.stopPropagation(); openDrawer(card.id); });
     el.addEventListener('click', () => { if (!state.justDragged) openProjectDetail(card.id, 'board'); });
     el.addEventListener('keydown', (event) => { if (event.target === el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openProjectDetail(card.id, 'board'); } });
@@ -1311,10 +1317,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     document.body.classList.toggle('dsh-connected', Boolean(state.dsh.sessionId));
     $('#service-status span').textContent = state.dshEmbedded ? `DSH · ${presetName}` : t('service.standalone');
     if (!state.dshEmbedded) $('#channel-note').textContent = '当前是独立项目管理模式；对话、模型、技能与命令请从 DSH 侧边栏进入';
-    else if (!state.dsh.sessionId) $('#channel-note').textContent = `DSH ${presetName} · 首次进入项目时自动绑定文件夹与会话`;
+    else if (!state.dsh.sessionId) $('#channel-note').textContent = '首次进入项目时自动绑定文件夹与会话';
     else {
       const model = state.dsh.models?.current?.model;
-      $('#channel-note').textContent = `DSH ${presetName}${model ? ` · ${model}` : ''} · ${state.dsh.skills.length} 个技能 · ${state.dsh.commands.length} 个命令`;
+      $('#channel-note').textContent = `${model || 'DSH'} · ${state.dsh.skills.length} 个技能 · ${state.dsh.commands.length} 个命令`;
     }
     renderAiSummary();
   }
@@ -3159,7 +3165,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <button type="button" class="overview-metric" data-overview-metric="requirements" data-overview-target="traceability" data-overview-traceability-filter="no-linked-cases"><span>${localizedText('需求覆盖', 'Requirement coverage')}</span><b>${coveredRequirements}<small> / ${requirements.length}</small></b><em>${requirementGapNote}</em></button>
         <button type="button" class="overview-metric" data-overview-metric="testcases" data-overview-target="traceability" data-overview-scroll-target="#requirement-matrix"><span>${localizedText('测试用例', 'Test cases')}</span><b>${testcases.length}</b><em>${esc(testcases.length === 0 ? localizedText('尚未登记测试用例', 'No test cases yet') : unlinkedTestcaseCount ? testcaseGapNote : localizedText('全部用例均已关联需求', 'All cases linked to requirements'))}</em></button>
         <button type="button" class="overview-metric" data-overview-metric="open-defects" data-overview-target="defectsRisks" data-overview-filter="open"><span>${localizedText('未关闭缺陷', 'Open defects')}</span><b>${openDefectCount}</b><em>${(p.defects || []).filter((item) => isActiveProjectDefect(item) && ['critical', 'major'].includes(item.severity)).length} ${localizedText('项高优先级待处理', 'high priority to review')}</em></button>
-        <div class="overview-metric delivery-overview-metric"><button type="button" class="delivery-overview-main" data-overview-metric="pending-gates" data-overview-target="delivery" data-overview-focus="pendingGates" data-overview-scroll-target="#detail-delivery-gates"><span>${localizedText('交付门禁', 'Delivery gate')}</span><b>${esc(gateMetric.value)}</b><em>${esc(gateMetric.note)}</em></button><button type="button" class="verified-evidence-link" data-overview-metric="verified-evidence" data-overview-target="delivery" data-overview-focus="verifiedEvidence" data-overview-scroll-target="#detail-delivery-evidence">${localizedText('已验证证据', 'Verified evidence')} <b>${verifiedEvidenceCount}</b></button></div>
+        <div class="overview-metric delivery-overview-metric"><button type="button" class="delivery-overview-main" data-overview-metric="pending-gates" data-overview-target="delivery" data-overview-focus="pendingGates" data-overview-scroll-target="#detail-delivery-gates"><span>${localizedText('交付门禁', 'Delivery gate')}</span><b>${esc(gateMetric.value)}</b><em>${esc(gateMetric.note)}</em></button><button type="button" class="verified-evidence-link" aria-label="${esc(localizedText('已验证证据', 'Verified evidence'))} ${verifiedEvidenceCount}" data-overview-metric="verified-evidence" data-overview-target="delivery" data-overview-focus="verifiedEvidence" data-overview-scroll-target="#detail-delivery-evidence">${localizedText('证据', 'Evidence')} <b>${verifiedEvidenceCount}</b></button></div>
       </div>
       <section id="project-action-queue" class="detail-card project-action-queue" aria-labelledby="project-action-queue-title"></section>
       <div class="overview-main-grid">

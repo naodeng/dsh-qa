@@ -74,8 +74,8 @@ Not applicable in this repository: native iOS/Android surfaces, marketing pages,
 
 | Command | Result |
 |---|---|
-| `npm run test:unit` | 318 passed |
-| `npm run test:e2e` | 173 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, command palette, chat-header layout, logo asset, stage i18n and embedded rail) |
+| `npm run test:unit` | 319 passed |
+| `npm run test:e2e` | 176 passed (baseline + prior feature tests + visual contract, three-page interaction/a11y, command palette, chat-header layout, logo asset, stage i18n, embedded rail, dashboard order, settings footer and skills toolbar) |
 | `git diff --check` | pass |
 | Overflow audit | 0 page-level horizontal overflow at 720/800/960/1024/1180/1280/1440/390, light + dark |
 | Icon audit | 1135/1135 visible SVGs at 18×18, 1.8px stroke |
@@ -169,7 +169,7 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 - skip link reaches `#main-content`; detail tabs expose roles, ArrowRight moves focus and selection; project form labels resolve via `getByLabel`.
 - Stage recommendation test now resolves the API catalog and asserts every recommended code exists there; the previously asserted `requirement-to-test` fixture name is gone.
 - The previous 44px phone model-select assertion encoded the wrap defect; it now asserts 32px for the model selector and both project actions, so the toolbar cannot regress to two rows.
-- Full run after these changes: **319 unit + 173 Playwright** (see results below).
+- Full run after these changes: **319 unit + 176 Playwright** (see results below).
 
 ### Residual risk
 
@@ -196,3 +196,14 @@ The radar strip, duplicate context label, product line and duplicate test-mode l
 - Stage install buttons are disabled while an install is in flight.
 - Removed two dead duplicate responsive rules; the broader v6 CSS consolidation remains a follow-up because it is a no-behavior refactor with visual risk.
 - Documented that the in-app brand mark and the package/plugin icon are separate marks.
+
+### Design-taste refinement
+
+- Dashboard now follows attention → quality summary → projects; the metric strip is a full-width row inside the dashboard grid.
+- KPI gate keeps the shared label/value/scope baseline; verified evidence is a corner chip with the same click target.
+- Inspector risks are rows divided by rules inside one panel, not nested cards.
+- Calendar year/month/date controls are one grouped cluster; board stage counts are plain text and drop hints only appear while dragging.
+- Skills install actions are tonal, and skill cards use category icons; settings has a sticky footer.
+- Runtime status no longer repeats “测试模式” inside the descriptive text.
+- Coarse-pointer icon controls get a 40px minimum target.
+- Added tests for dashboard order and the short-height settings footer. Broader v6 CSS consolidation remains a deferred engineering task.

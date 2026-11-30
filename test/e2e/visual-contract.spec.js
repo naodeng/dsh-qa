@@ -511,3 +511,13 @@ test('skills toolbar sticks as one opaque block while scrolling', async ({ page 
   expect(sticky.bottom).toBeGreaterThan(sticky.filtersBottom);
   expect(sticky.bg).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('settings keeps its done action in view at a short desktop height', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  const footer = page.locator('#settings-modal .modal-foot');
+  await expect(footer).toBeVisible();
+  const box = await footer.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+});

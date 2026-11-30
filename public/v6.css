@@ -1756,3 +1756,80 @@ html[data-theme="dark"] .brand-mark { background: transparent; }
     grid-template-columns: minmax(0, 1.6fr) minmax(80px, .8fr) minmax(150px, .9fr) minmax(180px, .7fr);
   }
 }
+
+/* Dashboard contract order: attention, then quality summary, then projects. */
+.dashboard-grid > .metric-grid { grid-column: 1 / -1; }
+
+/* Catalog actions are secondary; one primary per page is enough. */
+.skill-install { background: var(--v6-blue-soft); border-color: transparent; color: var(--v6-blue); }
+.skill-install:hover { background: var(--v6-blue); border-color: var(--v6-blue); color: var(--v6-on-blue, #fff); }
+
+/* KPI evidence is a compact corner chip so all four metrics share one baseline. */
+.overview-metric.delivery-overview-metric { position: relative; }
+.verified-evidence-link {
+  position: absolute; top: 10px; right: 10px;
+  margin: 0; padding: 2px 6px; border: 1px solid var(--v6-line);
+  border-radius: 6px; background: var(--v6-panel); color: var(--v6-muted);
+  font-size: 12px; line-height: 1.4; cursor: pointer;
+}
+.verified-evidence-link b { color: var(--v6-ink); font-weight: 600; }
+.verified-evidence-link:hover { border-color: var(--v6-blue); color: var(--v6-blue); }
+
+/* Risk inspector: one panel, rows separated by rules, not nested cards. */
+.pi-risks { display: flex; flex-direction: column; gap: 0; margin: 8px 0; }
+.pi-risk { border: 0; border-bottom: 1px solid var(--v6-line-soft); border-radius: 0; background: transparent; padding: 10px 2px; }
+.pi-risk:last-child { border-bottom: 0; }
+.pi-risk:hover { background: var(--v6-page); border-color: var(--v6-line-soft); }
+
+/* Calendar: one grouped date cluster instead of three floating controls. */
+@media (min-width: 721px) {
+  .calendar-date-controls {
+    gap: 0; height: 32px; padding: 0 4px; border: 0; border-radius: 8px;
+    background: var(--v6-panel); box-shadow: inset 0 0 0 1px var(--v6-line);
+  }
+  .calendar-date-controls select, .calendar-date-controls input {
+    height: 32px; border: 0; background: transparent; padding: 0 6px;
+  }
+  .calendar-date-controls select:focus, .calendar-date-controls input:focus {
+    outline: 2px solid var(--v6-blue); outline-offset: -2px; box-shadow: none;
+  }
+  .calendar-date-controls .control-divider { width: 1px; height: 18px; margin: 0 4px; background: var(--v6-line); }
+  .calendar-date-controls #cal-date-jump { width: 124px; }
+}
+
+/* Drop hints only appear while a project card is being dragged. */
+.empty-col small { display: none; }
+body.board-dragging .empty-col small { display: block; }
+
+/* Settings: keep the done action visible in a long modal. */
+#settings-modal:not(.settings-full) .modal-foot {
+  position: sticky; bottom: -20px; z-index: 2;
+  margin: 16px -20px -20px; padding: 12px 20px;
+  border-top: 1px solid var(--v6-line); background: var(--v6-panel);
+}
+
+/* Touch devices: icon-only controls get a real target size. */
+@media (pointer: coarse) {
+  .top-actions .btn, #btn-mobile-search, #btn-settings,
+  #btn-case-detail, #btn-case-workspace, .composer-icon, .send-btn { min-width: 40px; min-height: 40px; }
+  .mobile-nav-item { min-height: 40px; }
+}
+
+/* Dashboard summary row sits between triage and projects. */
+.dashboard-grid { grid-template-areas: "attention schedule" "summary summary" "cases cases" "assistant activity"; }
+#metric-cards { grid-area: summary; }
+@media (min-width: 961px) and (max-width: 1180px) {
+  .dashboard-grid { grid-template-areas: "attention schedule" "summary summary" "cases cases" "assistant activity"; }
+}
+@media (max-width: 960px) {
+  .dashboard-grid { grid-template-areas: "attention" "schedule" "summary" "cases" "assistant" "activity"; }
+}
+
+/* Board stage counts and calendar summary read as data, not buttons. */
+#view-board .col-head .col-count {
+  min-width: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--v6-muted); font-size: 12px; line-height: 1.4;
+}
+.calendar-month-stats { gap: 0; }
+.calendar-month-stats div { padding: 4px 8px; border-radius: 0; border-left: 1px solid var(--v6-line-soft); background: transparent; }
+.calendar-month-stats div:first-child { border-left: 0; }

@@ -373,3 +373,18 @@ test.describe('首页', () => {
     }
   });
 });
+
+test('dashboard prioritises attention before the quality summary and projects', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const boxes = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    return {
+      attention: box('.attention-panel').top,
+      summary: box('#metric-cards').top,
+      projects: box('.case-overview-panel').top,
+    };
+  });
+  expect(boxes.attention).toBeLessThan(boxes.summary);
+  expect(boxes.summary).toBeLessThan(boxes.projects);
+});

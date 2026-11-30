@@ -216,6 +216,10 @@ A page is visually complete when:
 
 Pixel snapshots are not committed; evidence comes from rendered-page review and stable computed-style, geometry, visibility, and overflow assertions. Independent-browser checks are labelled as such and are not presented as DSH host verification.
 
+### Hierarchy and Action Weight
+
+The dashboard reads attention first, then the quality summary, then active projects and activity; the summary is not the first surface. Project detail KPI cards share label/value/scope structure, with secondary evidence reduced to a compact corner chip. The risk inspector is one panel with divided rows, not a stack of nested cards. Calendar date controls are one grouped cluster. Board stage counts are plain data, and drop hints appear only while dragging. Catalog installation uses a tonal action; the brand blue is not repeated on every card. Settings keeps its done action visible with a sticky footer. On course-pointer devices, icon-only controls get a 40px minimum target.
+
 ### Interaction & Accessibility
 
 The command palette is a combobox/listbox: arrow keys move an announced active option, Enter opens it, and Escape closes. On phones, chat-head project actions collapse to named icon buttons so the model selector and actions stay on one 32px row.
