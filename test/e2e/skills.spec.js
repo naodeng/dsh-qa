@@ -16,8 +16,18 @@ test.describe('QA Skill 安装页', () => {
     await expect(page.locator('.skill-card p').first()).toHaveText('输入需求文档，整理信息缺口、风险和测试范围。');
     const available = page.locator('.skill-card').filter({ hasText: 'requirements-analysis' });
     await expect(available.getByRole('button', { name: '安装' })).toBeEnabled();
+    const initialCount = await page.locator('.skill-card').count();
+    await expect(page.locator('#skills-count')).toHaveText(String(initialCount));
     const unavailable = page.locator('.skill-card').filter({ hasText: 'catalog-only-preview' });
+    await expect(unavailable).toHaveCount(0);
+    const otherCount = Number((await page.locator('#skills-other-count').innerText()).replace(/\D/g, ''));
+    expect(otherCount).toBeGreaterThan(0);
+    await page.locator('#skills-show-other').check();
+    await expect(unavailable).toHaveCount(1);
     await expect(unavailable.getByRole('button', { name: '暂不可安装' })).toBeDisabled();
+    await expect(page.locator('#skills-count')).toHaveText(String(initialCount + otherCount));
+    await page.locator('#skills-show-other').uncheck();
+    await expect(unavailable).toHaveCount(0);
   });
 
   test('Skill 页面搜索、清空和语言切换正常', async ({ page }) => {
@@ -33,6 +43,7 @@ test.describe('QA Skill 安装页', () => {
     await page.locator('[data-settings-lang="en"]').click();
     await expect(page.locator('#view-skills h1')).toHaveText('QA Skills');
     await expect(page.locator('.skill-category').first()).toContainText('Testing types');
+    await expect(page.locator('#skills-count')).toHaveText(String(initialCount));
   });
 
   test('Skill 页面刷新后仍可用且不会重复渲染', async ({ page }) => {

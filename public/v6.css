@@ -811,3 +811,8 @@ body.dsh-standalone #view-assistant .model-reminder { color: var(--v6-muted); ba
 #view-board .card { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 #view-board .card-top, #view-board .card-badges, #view-board .card-foot, #view-board .card-title { min-width: 0; }
 #view-board .card-title { overflow-wrap: anywhere; }
+.skills-show-other { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: var(--v6-muted); font: 500 11px/1.4 var(--font-body); }
+.skills-show-other input { width: 14px; height: 14px; accent-color: var(--v6-blue); }
+.skills-other-count { color: var(--v6-faint); font: 500 10px/1 var(--font-code); }
+.skills-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.skills-filter-row .skills-filters { margin: 0; }

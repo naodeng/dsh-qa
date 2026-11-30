@@ -81,7 +81,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     detailDefectStatusFilter: 'all', detailDeliveryFocus: 'all',
     traceabilitySearch: '', traceabilityFilter: 'all', traceabilityExpandedRequirements: new Set(), traceabilityExpandedTestcases: new Set(),
     qualitySelectedTaskId: null, qualityTaskSelectionPinned: false,
-    streams: new Map(), evidenceRevisions: new Map(), busy: new Set(), justDragged: false, search: '', caseFilter: 'all', skillFilter: 'all', skillPage: 1, boardFilter: 'all', mobileBoardStage: 'all', actionFilter: 'all', settingsFull: false,
+    streams: new Map(), evidenceRevisions: new Map(), busy: new Set(), justDragged: false, search: '', caseFilter: 'all', skillFilter: 'all', skillPage: 1, skillShowOther: false, boardFilter: 'all', mobileBoardStage: 'all', actionFilter: 'all', settingsFull: false,
     dshEmbedded: location.pathname.startsWith('/api/dsh-qa/workbench'),
     layout: { ...DEFAULT_LAYOUT },
     appInfo: { ...DEFAULT_APP_INFO }, appInfoStatus: 'idle', appInfoRequest: null, releasePage: 1,
@@ -427,22 +427,29 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const list = $('#skills-list');
     if (!list) return;
     const skills = state.skillCatalog.skills || [];
-    $('#skills-count').textContent = skills.length;
+    const showOther = Boolean(state.skillShowOther);
+    const defaultSkills = showOther ? skills : skills.filter((skill) => !(skill.installedOnly || skill.availableInRepository === false));
+    $('#skills-count').textContent = defaultSkills.length;
+    const otherCount = skills.length - defaultSkills.length;
+    const otherCountNode = $('#skills-other-count');
+    if (otherCountNode) otherCountNode.textContent = otherCount ? `(${otherCount})` : '';
+    const otherToggle = $('#skills-show-other');
+    if (otherToggle) otherToggle.checked = showOther;
     const query = state.skillSearch.trim().toLowerCase();
     const source = state.skillFilter || 'all';
     const filterCounts = {
-      all: skills.length,
-      type: skills.filter((skill) => skill.categoryId === 'type').length,
-      workflow: skills.filter((skill) => skill.categoryId === 'workflow').length,
-      plus: skills.filter((skill) => skill.categoryId === 'plus').length,
-      installed: skills.filter((skill) => skill.installed).length,
+      all: defaultSkills.length,
+      type: defaultSkills.filter((skill) => skill.categoryId === 'type').length,
+      workflow: defaultSkills.filter((skill) => skill.categoryId === 'workflow').length,
+      plus: defaultSkills.filter((skill) => skill.categoryId === 'plus').length,
+      installed: defaultSkills.filter((skill) => skill.installed).length,
     };
     $$('[data-skill-filter]').forEach((button) => {
       const key = `skills.filter${button.dataset.skillFilter.charAt(0).toUpperCase()}${button.dataset.skillFilter.slice(1)}`;
       button.textContent = `${t(key)} ${filterCounts[button.dataset.skillFilter] ?? 0}`;
     });
     setTabSelection('.skills-filters', '[data-skill-filter]', 'skillFilter', source);
-    const filtered = skills.filter((skill) => {
+    const filtered = defaultSkills.filter((skill) => {
       if (source === 'installed' && !skill.installed) return false;
       if (source !== 'all' && source !== 'installed' && skill.categoryId !== source) return false;
       return !query || `${skill.name} ${skill.title} ${skill.description}`.toLowerCase().includes(query);
@@ -4266,6 +4273,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       else toast(localizedText('QA Skills 目录已刷新', 'QA Skills catalog refreshed'), 'ok');
     });
     $$('[data-skill-filter]').forEach((button) => button.addEventListener('click', () => { state.skillFilter = button.dataset.skillFilter; state.skillPage = 1; renderSkills(); }));
+    $('#skills-show-other')?.addEventListener('change', (event) => { state.skillShowOther = event.target.checked; state.skillPage = 1; renderSkills(); });
     $('#skills-list').addEventListener('click', (event) => { const installButton = event.target.closest('[data-skill-name]'); if (installButton) installSkill(installButton.dataset.skillName); const uninstallButton = event.target.closest('[data-uninstall-skill]'); if (uninstallButton) uninstallSkill(uninstallButton.dataset.uninstallSkill); });
     $$('[data-view-jump]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.viewJump)));
     $('[data-action-desk-open]').addEventListener('click', openActionDesk);

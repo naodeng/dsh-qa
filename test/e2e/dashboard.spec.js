@@ -239,6 +239,7 @@ test.describe('首页', () => {
 
   test('设置按钮在浅色背景下保持高对比度', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('#btn-settings')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const colors = await page.locator('#btn-settings').evaluate((button) => {
       const style = getComputedStyle(button);
       return { color: style.color, background: style.backgroundColor };
