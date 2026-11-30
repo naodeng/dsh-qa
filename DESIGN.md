@@ -231,3 +231,7 @@ Switching the dashboard chat context announces the selected project. The assista
 ## Revision Notes
 
 - 2026-11-30: Added the Contract Additions above, normalised the functional type floor to 12px, the icon family to 18px/1.8px, control heights to 28/32/36px, page title to 28px, and unified page insets (24px desktop / 16px side panel). Clarified scroll ownership, overlay behaviour, long-content handling, and the phone entity-title exception (22px). Added the interaction and accessibility contract: IME-safe composition, live transcript, tab semantics, skip link, labelled forms, and context-switch feedback.
+
+### Dashboard DSH Rail
+
+The dashboard rail is a focused conversation surface, not a second project dashboard. Its header keeps only the project name, project key/stage, and model selector plus the compact full-screen/new-chat actions. Counts, assistance policy, product line and repeated mode labels stay in the full workspace and project surfaces. The project name may use two lines; the project key/stage and the compact model selector share the metadata row. The rail is hidden in standalone mode and is verified at its embedded width as a browser simulation, not as a live host-frame assertion.

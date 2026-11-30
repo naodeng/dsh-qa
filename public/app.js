@@ -1273,7 +1273,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const title = $('#chat-head-title');
     title.textContent = p?.title || t('chat.title');
     title.title = p?.title || '';
-    $('#chat-head-meta').innerHTML = p ? `<span>${esc(p.projectKey || '未编号')}</span><span class="status-pill">${esc(columnOf(p)?.title || p.status)}</span>${p.product ? `<span>${esc(p.product)}</span>` : ''}` : '';
+    $('#chat-head-meta').innerHTML = p ? `<span>${esc(p.projectKey || '未编号')}</span><span class="status-pill">${esc(columnOf(p)?.title || p.status)}</span>${p.product ? `<span class="chat-head-product">${esc(p.product)}</span>` : ''}` : '';
     const policy = p?.assistant || { enabled: true, mode: 'full' };
     $('#assistant-mode-label').textContent = policy.enabled === false ? t('chat.mode.off') : langModeCN(policy.mode);
     renderDashboardContext();

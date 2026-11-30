@@ -175,3 +175,14 @@ Scope: 测试首页, 项目详情, DSH 项目测试工作区.
 
 - The stop button is hidden when idle; its accessible name is asserted on the attribute rather than through the accessibility tree.
 - The composer is disabled in standalone mode; embedded send/stop behaviour is covered by code review and the existing host tests, not by a live host in this run.
+
+### Dashboard DSH rail follow-up
+
+The embedded dashboard rail repeated the project name/key/stage in three bands (copilot header, radar strip, chat header), then also repeated the product, mode and counts. The rail now exposes only the contract's primary context:
+
+- project name (two-line allowance, no ellipsis for the sample data);
+- project key + workflow stage;
+- model selector;
+- compact icon-only full-screen and new-chat actions.
+
+The radar strip, duplicate context label, product line and duplicate test-mode label are hidden in the rail; counts and policy remain available in the full DSH workspace. Verified by a browser simulation of the embedded rail at 1498px; the live DSH host frame remains **Not Verified**.

@@ -1700,3 +1700,48 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
   background: var(--v6-blue-soft);
   box-shadow: none;
 }
+
+/* Dashboard DSH rail: project name, model and status are the primary context. */
+.dashboard-copilot #dashboard-context-label { display: none; }
+.dashboard-copilot .dashboard-radar { display: none; }
+.dashboard-copilot-head { height: 44px; padding: 0 12px; }
+.dashboard-copilot-actions .btn { width: 28px; min-width: 28px; min-height: 28px; padding: 0; justify-content: center; }
+.dashboard-copilot-actions .btn span { display: none; }
+#chat-pane.chat-pane-rail .chat-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title title" "meta model";
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 10px 12px;
+  align-items: center;
+}
+#chat-pane.chat-pane-rail .chat-title-block { display: contents; }
+#chat-pane.chat-pane-rail .chat-title-block h2 {
+  grid-area: title;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#chat-pane.chat-pane-rail .chat-mode-label { display: none; }
+#chat-pane.chat-pane-rail .chat-head-product { display: none; }
+#chat-pane.chat-pane-rail #chat-head-meta { grid-area: meta; margin: 0; font-size: 12px; }
+#chat-pane.chat-pane-rail .chat-head-actions {
+  grid-area: model;
+  width: auto;
+  justify-self: end;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+#chat-pane.chat-pane-rail .model-switch {
+  width: 180px;
+  max-width: 180px;
+  height: 32px;
+  min-height: 32px;
+}
+#chat-pane.chat-pane-rail .model-switch select { max-width: none; font-size: 12px; }
