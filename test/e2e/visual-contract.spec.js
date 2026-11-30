@@ -107,3 +107,19 @@ test('v6 pages do not overflow at desktop, tablet or phone widths', async ({ pag
     }
   }
 });
+
+test('narrow desktop topbar replaces the search field instead of wrapping it', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('#global-search')).toBeHidden();
+  await expect(page.locator('#btn-mobile-search')).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator('#global-search')).toBeVisible();
+  const styles = await page.evaluate(() => ({
+    span: getComputedStyle(document.querySelector('#global-search span')).whiteSpace,
+    kbd: getComputedStyle(document.querySelector('#global-search kbd')).whiteSpace,
+  }));
+  expect(styles.span).toBe('nowrap');
+  expect(styles.kbd).toBe('nowrap');
+});

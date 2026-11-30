@@ -792,3 +792,14 @@ body.dsh-standalone #view-assistant .model-reminder { color: var(--v6-muted); ba
 @media (max-width: 1220px) {
   #view-assistant .model-switch { height: 44px; }
 }
+
+/* search must never wrap into a vertical label in a narrow host panel */
+#topbar { container-type: inline-size; }
+.global-search { min-width: 0; overflow: hidden; white-space: nowrap; container-type: inline-size; }
+@container (max-width: 210px) { .global-search kbd { display: none; } }
+.global-search span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-search kbd { flex: none; white-space: nowrap; }
+@container (max-width: 1180px) {
+  .global-search { display: none !important; }
+  #btn-mobile-search { display: inline-flex; }
+}
