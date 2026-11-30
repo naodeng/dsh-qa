@@ -86,7 +86,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     layout: { ...DEFAULT_LAYOUT },
     appInfo: { ...DEFAULT_APP_INFO }, appInfoStatus: 'idle', appInfoRequest: null, releasePage: 1,
     dsh: { projectId: null, sessionId: '', historySessionIds: [], skills: [], commands: [], models: null, qaPreset: null, busy: false, turnToken: 0, attachments: [], attachmentProjectId: '' },
-    skillCatalog: { lang: '', categories: [], skills: [], catalogUnavailable: false }, skillSearch: '', installingSkill: '', uninstallingSkill: '',
+    skillCatalog: { lang: '', categories: [], skills: [], catalogUnavailable: false, websiteUnavailable: false, repositoryUnavailable: false }, skillSearch: '', installingSkill: '', uninstallingSkill: '',
     calendarCursor: new Date(new Date().getFullYear(), new Date().getMonth(), 1), selectedDate: localDate(new Date()), calendarView: 'month',
     refreshTimer: null, actionQueueRefreshTimer: null, sseReconnectTimer: null,
   };
@@ -469,6 +469,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const pageSkills = filtered.slice(pageStart, pageStart + pageSize);
     const hasFilter = Boolean(query) || source !== 'all';
     const unavailable = Boolean(state.skillCatalog.catalogUnavailable);
+    const websiteUnavailable = Boolean(state.skillCatalog.websiteUnavailable);
+    const repositoryUnavailable = Boolean(state.skillCatalog.repositoryUnavailable);
     const emptyTitle = unavailable ? t('skills.catalogUnavailable') : hasFilter ? t('skills.empty') : t('skills.catalogEmpty');
     const emptyBody = unavailable ? t('skills.catalogUnavailableEmpty') : hasFilter ? t('skills.filterHint') : t('skills.catalogEmptyTip');
     const emptyAction = unavailable || !hasFilter ? 'refresh' : 'clear';
@@ -478,7 +480,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       if (!rows.length) return '';
       return `<section class="skill-category"><div class="skill-category-head"><h2>${esc(category[currentLang()] || category.en)}</h2><span>${rows.length}</span></div><div class="skill-grid">${rows.map(renderCard).join('')}</div></section>`;
     }).join('') : emptyMarkup;
-    const warning = unavailable && pageSkills.length ? emptyHtml(t('skills.catalogUnavailable')) : '';
+    const notice = unavailable
+      ? repositoryUnavailable && !websiteUnavailable ? t('skills.repositoryUnavailable')
+        : websiteUnavailable && !repositoryUnavailable ? t('skills.websiteUnavailable')
+          : t('skills.catalogUnavailable')
+      : '';
+    const warning = notice && pageSkills.length ? `<div class="skills-inline-notice" role="status">${esc(notice)}</div>` : '';
     list.innerHTML = `${warning}${catalog}`;
     $('[data-skills-empty-action]', list)?.addEventListener('click', (event) => {
       const action = event.currentTarget.dataset.skillsEmptyAction;
@@ -508,7 +515,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       state.skillCatalog = await api(`api/skills?lang=${lang}`);
       renderSkills();
     } catch {
-      state.skillCatalog = { ...state.skillCatalog, catalogUnavailable: true };
+      state.skillCatalog = { ...state.skillCatalog, catalogUnavailable: true, websiteUnavailable: true, repositoryUnavailable: true };
       renderSkills();
     }
   }

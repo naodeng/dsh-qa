@@ -816,3 +816,4 @@ body.dsh-standalone #view-assistant .model-reminder { color: var(--v6-muted); ba
 .skills-other-count { color: var(--v6-faint); font: 500 10px/1 var(--font-code); }
 .skills-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .skills-filter-row .skills-filters { margin: 0; }
+.skills-inline-notice { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--v6-line); border-radius: 7px; background: var(--v6-panel); color: var(--v6-muted); font: 500 11px/1.5 var(--font-body); }

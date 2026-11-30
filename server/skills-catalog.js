@@ -174,12 +174,14 @@ export function createSkillsService({
     let websiteSkills = [];
     let repositorySkills = [];
     let catalogUnavailable = false;
+    let websiteUnavailable = false;
     let repositoryUnavailable = false;
     try {
       websiteSkills = await getWebsiteCatalog(lang);
     } catch (error) {
       if (error.code !== 'SKILLS_WEBSITE_UNAVAILABLE') throw error;
       catalogUnavailable = true;
+      websiteUnavailable = true;
     }
     try {
       repositorySkills = await getRepositoryCatalog();
@@ -209,6 +211,8 @@ export function createSkillsService({
       ],
       skills: [...skills, ...installedOnly],
       catalogUnavailable,
+      websiteUnavailable,
+      repositoryUnavailable,
     };
   }
 

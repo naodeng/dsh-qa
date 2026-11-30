@@ -110,6 +110,8 @@ test('website catalog stays visible but skills cannot install when the repositor
   const result = await service.list('en');
 
   assert.equal(result.catalogUnavailable, true);
+  assert.equal(result.repositoryUnavailable, true);
+  assert.equal(result.websiteUnavailable, false);
   assert.ok(result.skills.some(({ name }) => name === 'requirements-analysis'));
   assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').availableInRepository, null);
   assert.equal(result.skills.find(({ name }) => name === 'local-only').installed, true);
@@ -126,6 +128,8 @@ test('installed skills remain manageable when both remote catalogs are unavailab
   const result = await service.list('en');
 
   assert.equal(result.catalogUnavailable, true);
+  assert.equal(result.repositoryUnavailable, true);
+  assert.equal(result.websiteUnavailable, true);
   assert.deepEqual(result.skills.map(({ name }) => name), ['local-only']);
   assert.equal(result.skills[0].installed, true);
 });
