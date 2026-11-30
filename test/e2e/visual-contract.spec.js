@@ -445,3 +445,21 @@ test('brand mark renders the existing project logo asset', async ({ page }) => {
   expect(box.width).toBe(28);
   expect(box.height).toBe(28);
 });
+
+test('dashboard calendar hugs its content and project columns stay aligned', async ({ page, request }) => {
+  const created = await request.post('/api/projects', { data: { title: '列对齐项目', createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const layout = await page.evaluate(() => {
+    const panel = document.querySelector('.mini-calendar-panel').getBoundingClientRect();
+    const agenda = document.querySelector('#mini-agenda').getBoundingClientRect();
+    const head = [...document.querySelectorAll('.case-table-head span')].map((element) => element.getBoundingClientRect().left);
+    const row = [...document.querySelectorAll('.case-overview-row')][0];
+    const cells = row ? [...row.children].map((element) => element.getBoundingClientRect().left) : [];
+    return { panelBottom: panel.bottom, agendaBottom: agenda.bottom, head, cells };
+  });
+  expect(layout.panelBottom - layout.agendaBottom).toBeLessThanOrEqual(4);
+  expect(layout.cells).toHaveLength(4);
+  layout.head.forEach((left, index) => expect(Math.abs(left - layout.cells[index])).toBeLessThanOrEqual(2));
+});

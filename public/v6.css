@@ -1744,3 +1744,16 @@ html[data-theme="dark"] .attention-due.warn { color: #ffd08a; background: #4a2c0
 .brand-mark { border: 0; background: transparent; }
 .brand-mark img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; display: block; }
 html[data-theme="dark"] .brand-mark { background: transparent; }
+
+/* dashboard: keep the schedule panel content-height and align the project table columns */
+.mini-calendar-panel { align-self: start; height: max-content; min-height: 0; }
+.case-table-head, .case-overview-row {
+  grid-template-columns: minmax(0, 1.75fr) minmax(90px, .55fr) minmax(180px, 1fr) minmax(200px, 1.1fr);
+}
+.case-table-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-table-head span:nth-child(2), .case-table-head span:nth-child(3), .case-table-head span:nth-child(4) { justify-self: start; }
+@media (max-width: 1220px) {
+  .case-table-head, .case-overview-row {
+    grid-template-columns: minmax(0, 1.6fr) minmax(80px, .8fr) minmax(150px, .9fr) minmax(180px, .7fr);
+  }
+}
