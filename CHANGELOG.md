@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.8.0 - 2026-12-01
+
+## 中文
+
+### 新功能
+
+- 全面改版工作台首页、看板、日历、Skills 和项目详情，适配桌面、平板与移动端交互。
+- 新增全局命令面板、统一新建流程、首页 DSH 对话栏与行动抽屉，以及项目风险摘要检查器。
+- 日历支持月、周、日视图；Skills 目录新增筛选和分页。
+
+### 改进
+
+- 优化键盘操作、焦点管理、空状态、信息密度和窄屏导航。
+- 改进 DSH 对话恢复、日历导航、Skills 离线状态提示和项目行动项展示。
+
+### 修复
+
+- 修正 UTC 日期与浏览器本地日期比较造成的截止日偏移，并正确显示最近逾期的里程碑。
+- 修正门禁审批归因，明确驳回只记录决定的行为，并补齐英文无障碍导航标签。
+
+### 验证
+
+- `npm test`：321 个单元/API 测试和 192 个 Chromium E2E 测试通过。
+- `npm pack --dry-run` 与 `git diff --check`：通过。
+
+## English
+
+### Features
+
+- Redesign the workbench across its dashboard, board, calendar, Skills, and project-detail surfaces for desktop, tablet, and mobile interactions.
+- Add a global command palette, unified creation flow, dashboard DSH chat rail and action drawer, and project risk inspector.
+- Add month, week, and day calendar views, plus filtering and pagination for the Skills catalog.
+
+### Improvements
+
+- Improve keyboard navigation, focus handling, empty states, information density, and narrow-screen layouts.
+- Improve DSH chat recovery, calendar navigation, offline Skills status, and project action cues.
+
+### Fixes
+
+- Handle UTC-midnight API dates as browser-local calendar dates and identify the nearest overdue milestone.
+- Correct gate-decision attribution, clarify rejection behavior, and localize English accessibility labels.
+
+### Verification
+
+- `npm test`: 321 unit/API tests and 192 Chromium E2E tests passed.
+- `npm pack --dry-run` and `git diff --check` passed.
+
 ## 0.7.6 - 2026-11-26
 
 ## 中文

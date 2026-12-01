@@ -4,7 +4,7 @@
 
 ## 1. 当前发布基线
 
-当前发布基线是 `v0.7.6`。该补丁版本将项目详情改为完整工作区，加入项目级行动项和需求—用例追溯矩阵，并改善窄屏导航；对应事实记录见 [CHANGELOG.md](../../CHANGELOG.md) 和项目详情工作区设计与实施计划。npm、Git tag、GitHub Release 与宿主兼容性仍作为独立交付事实记录。
+当前发布基线是 `v0.8.0`。该版本全面改造工作台首页、看板、日历、Skills 和项目详情，加入命令面板、统一新建流程、DSH 对话栏与行动抽屉，并改善桌面、平板和移动端交互；对应事实记录见 [CHANGELOG.md](../../CHANGELOG.md)。npm、Git tag、GitHub Release 与宿主兼容性仍作为独立交付事实记录。
 
 下面这些事实不能混为一谈：
 
@@ -34,6 +34,8 @@
 
 `0.7.6` 作为项目详情工作区修订版发布：整合项目概况、需求—用例追溯、质量任务、缺陷风险、证据交付和动态排期，并改善窄屏导航与返回体验。它不改变质量事实、执行边界或 provider 验收边界。
 
+`0.8.0` 作为 v6 工作台界面改版发布：更新首页、看板、日历、Skills 和项目详情，增加命令面板、统一新建入口、月/周/日视图及项目风险检查器，并修复日期时区、里程碑排序和英文无障碍标签问题。它不改变质量事实、执行边界或 provider 验收边界。
+
 ## 2. 当前有效路线
 
 ```text
@@ -55,12 +57,14 @@ v0.4.1 Harness 0.1.6 Compatibility（历史基线）
         ↓
 0.7.6 Project detail workspace
         ↓
+0.8.0 Workbench v6 redesign
+        ↓
 1.0.0 AI-Native QA Workbench
         ↓
 Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent、Autonomous QE
 ```
 
-`0.8.0` 和 `0.9.0` 暂不作为当前发布节点。此前独立的行动台、对话工作台、变更与回归、证据与交付体验计划仍保留为历史草案；Action Desk 只以本路线中定义的受控 Action Queue 子集进入 `0.6.0`，不从旧文件直接开工。
+`0.9.0` 暂不作为当前发布节点。此前 `2026-09-08-workbench-0.8.0.md` 中独立的变更与回归计划，以及行动台、对话工作台和证据与交付体验计划，仍保留为历史草案；这些草案不是当前 `0.8.0` 的发布范围。
 
 ## 3. 版本边界
 
@@ -79,6 +83,7 @@ Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent�
 | `0.7.3` | Released | In-app fullscreen workbench fallback | 桌面端拦截新窗口时，如何继续打开工作台？ | 改变质量事实、执行边界或 provider 验收 |
 | `0.7.5` | Released | QA Skills catalog, DSH attachments, and workbench refinements | 如何联动 QA Skills 仓库并改善 DSH 对话与工作台体验？ | 改变质量事实、执行边界或 provider 验收 |
 | `0.7.6` | Released | Project detail workspace | 如何在同一项目工作区查看状态、需求覆盖、行动项和交付？ | 改变质量事实、执行边界或 provider 验收 |
+| `0.8.0` | Released | Workbench v6 redesign | 如何让核心 QA 工作流在桌面、平板和手机上更清晰、可访问且可操作？ | 改变质量事实、执行边界或 provider 验收 |
 | `1.0.0` | Planned | AI-Native QA Workbench | 如何把 Panel、执行、智能分析和受控 Agent Loop 收束成可依赖主路径？ | 自动生产发布、无限权限自治 |
 
 ### 3.1 `0.4.1` 的验收边界

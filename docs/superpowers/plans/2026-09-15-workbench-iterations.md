@@ -23,7 +23,7 @@
 - 0.6 的 HostExecution 只能使用 profile 白名单并落到 TestRun/EvidenceBundle；Action Desk 只读投影这些事实，不建立第二套质量模型。
 - 0.7 的 AI 只提供建议；确定性 Gate、人工确认和 provenance 不被覆盖。
 - 1.0 的 Agent 有工具白名单、审批、预算、超时、重试、redaction 和终止状态。
-- `0.8.0`、`0.9.0` 不作为当前执行节点；旧计划仅供历史追溯。
+- 本计划记录 2026-09-15 的路线顺序；此后 `v0.8.0` 已于 2026-12-01 作为 v6 工作台界面改版发布，旧 `0.8.0` 变更与回归范围及 `0.9.0` 计划仍仅供历史追溯。
 - 每个版本都必须运行 `npm run test:unit`、`npm run test:e2e` 和 `git diff --check`；真实宿主、CI、package 和 Release 另行验证。
 
 ## 版本执行顺序

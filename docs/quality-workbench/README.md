@@ -2,7 +2,7 @@
 
 面向用户的逐步操作说明请参阅[中文版使用指南](./user-guide-zh-CN.md)或[English user guide](./user-guide-en.md)。
 
-当前路线以 [版本语义与路线边界](./2026-09-15-version-map.md) 为准。当前发布基线是 `v0.7.6`；本补丁版本将项目详情改为完整工作区，加入项目级行动项和需求—用例追溯矩阵，并改善窄屏导航。外部 provider 的真实执行仍需按具体 provider 单独验收。
+当前路线以 [版本语义与路线边界](./2026-09-15-version-map.md) 为准。当前发布基线是 `v0.8.0`；本版改造了工作台首页、看板、日历、Skills 和项目详情，并加入命令面板、统一新建流程与项目行动和风险摘要。外部 provider 的真实执行仍需按具体 provider 单独验收。
 
 ## 已发布质量基线
 
@@ -40,7 +40,7 @@
 | [2026-09-15-workbench-0.7.0.md](../superpowers/plans/2026-09-15-workbench-0.7.0.md) | AI Quality Intelligence |
 | [2026-09-15-workbench-1.0.0.md](../superpowers/plans/2026-09-15-workbench-1.0.0.md) | AI-Native QA Workbench 收口 |
 
-`0.8.0`、`0.9.0` 以及此前 `2026-09-08-workbench-*` 计划保留为历史草案，已不在当前执行顺序中。
+`0.8.0` 已于 2026-12-01 发布为 v6 工作台界面改版。旧 `2026-09-08-workbench-0.8.0.md` 中的变更与回归范围，以及 `0.9.0` 草案，仍仅供历史追溯。
 
 ## 评审记录
 

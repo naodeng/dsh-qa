@@ -80,7 +80,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   const THEME_KEY = 'dsh-qa-theme';
   const THEME_VALUES = ['system', 'light', 'dark'];
   const DEFAULT_APP_INFO = {
-    currentVersion: '0.7.6', latestVersion: '0.7.6', isOutdated: false,
+    currentVersion: '0.8.0', latestVersion: '0.8.0', isOutdated: false,
     dshVersion: 'dsh-v0.2.0-rc.2',
     repositoryUrl: 'https://github.com/naodeng/dsh-qa',
     websiteZhUrl: 'https://inaodeng.com/zh-cn/dsh-qa/',
