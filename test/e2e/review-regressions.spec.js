@@ -80,7 +80,7 @@ test('overdue filter includes only real overdue items and blocked items', async 
   expect(ids).toEqual(['blocked-without-deadline', 'medium-priority-overdue']);
 });
 
-test('date-only action deadlines use the browser local calendar date', async ({ browser }) => {
+test('API date-only action deadlines use the browser local calendar date', async ({ browser }) => {
   const baseURL = test.info().project.use.baseURL;
   const context = await browser.newContext({ baseURL, timezoneId: 'America/Los_Angeles' });
   try {
@@ -89,13 +89,42 @@ test('date-only action deadlines use the browser local calendar date', async ({ 
     await page.route('**/api/action-queue?limit=50', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ ok: true, generatedAt: new Date().toISOString(), items: [action('local-today', { dueAt: today })] }),
+      body: JSON.stringify({ ok: true, generatedAt: new Date().toISOString(), items: [action('local-today', { dueAt: `${today}T00:00:00.000Z` })] }),
     }));
     await page.goto('/');
     await expect(page.locator('#dashboard-reminders')).toContainText('今天到期');
   } finally {
     await context.close();
   }
+});
+
+test('risk inspector names the closest overdue milestone regardless of stored order', async ({ page, request }) => {
+  const title = `里程碑顺序-${Date.now()}`;
+  const project = (await (await request.post('/api/projects', { data: { title, createWorkspace: false } })).json()).project;
+  await page.route(`**/api/projects/${project.id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.project.milestones = [
+      { id: 'older-overdue', title: '较早逾期节点', kind: 'release', dueDate: localDate(-30), done: false },
+      { id: 'closer-overdue', title: '最近逾期节点', kind: 'review', dueDate: localDate(-1), done: false },
+    ];
+    await route.fulfill({ response, json: payload });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: '项目看板' }).click();
+  await page.locator('.card').filter({ hasText: title }).click();
+
+  await expect(page.locator('#project-inspector')).toContainText('最近逾期节点');
+});
+
+test('English mode localizes the skip link and mobile navigation landmark', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dsh-qa-lang', 'en'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  await expect(page.locator('.skip-link')).toHaveText('Skip to main content');
+  await expect(page.locator('#mobile-nav')).toHaveAttribute('aria-label', 'Mobile navigation');
 });
 
 test('inspector links are keyboard reachable and route to the valid detail section', async ({ page, request }) => {

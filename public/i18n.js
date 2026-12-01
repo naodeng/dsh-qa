@@ -7,6 +7,7 @@
   const DICT = {
     zh: {
       'brand.title': 'QA 工作台',
+      'a11y.skipToMain': '跳到主要内容',
       'search.placeholder': '搜索项目',
       'top.back': '返回 DSH',
       'service.standalone': '请从 DSH 打开',
@@ -22,6 +23,7 @@
       'nav.calendar': '日历排期',
       'nav.skills': 'QA Skills',
       'nav.skillsShort': '技能',
+      'nav.mobile': '移动端主导航',
       'mobile.cases': '项目列表',
       'mobile.context': '项目雷达',
       'skills.title': 'QA Skills 目录',
@@ -543,6 +545,7 @@
     },
     en: {
       'brand.title': 'QA Workbench',
+      'a11y.skipToMain': 'Skip to main content',
       'search.placeholder': 'Search projects',
       'top.back': 'Back to DSH',
       'service.standalone': 'Open from DSH',
@@ -558,6 +561,7 @@
       'nav.calendar': 'Calendar',
       'nav.skills': 'QA Skills',
       'nav.skillsShort': 'Skills',
+      'nav.mobile': 'Mobile navigation',
       'mobile.cases': 'Projects',
       'mobile.context': 'Project radar',
       'skills.title': 'QA Skills',

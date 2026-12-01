@@ -750,7 +750,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function actionDays(item) {
     if (!item?.dueAt) return null;
-    const dateOnly = typeof item.dueAt === 'string' && item.dueAt.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const dateOnly = typeof item.dueAt === 'string' && item.dueAt.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/);
     const due = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(item.dueAt);
     if (Number.isNaN(due.getTime())) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -2423,6 +2423,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const todayIso = localDate(new Date());
     const openMilestones = (p.milestones || []).filter((item) => !item.done && item.dueDate);
     const overdueMilestones = openMilestones.filter((item) => String(item.dueDate) < todayIso);
+    const closestOverdueMilestone = overdueMilestones
+      .sort((left, right) => String(right.dueDate).localeCompare(String(left.dueDate)))[0];
     const pendingGates = (p.gates || []).filter((gate) => gate.kind !== 'computed' && gate.status === 'pending');
     const openDefects = (p.defects || []).filter(isActiveProjectDefect);
     const highDefects = openDefects.filter((item) => ['critical', 'major'].includes(item.severity));
@@ -2433,7 +2435,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         label: en ? 'Overdue milestones' : '逾期里程碑',
         value: overdueMilestones.length,
         note: overdueMilestones.length
-          ? (en ? `Closest: ${overdueMilestones[0].title}` : `最紧：${overdueMilestones[0].title}`)
+          ? (en ? `Closest: ${closestOverdueMilestone.title}` : `最紧：${closestOverdueMilestone.title}`)
           : (en ? 'None overdue' : '没有逾期'),
         tone: overdueMilestones.length ? 'danger' : '',
       },
