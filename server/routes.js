@@ -32,6 +32,7 @@ function publicProject(project) {
   const { artifactRoot, evidenceBundles, ...safe } = project;
   safe.evidenceBundles = (evidenceBundles || []).map(publicEvidence);
   safe.testruns = (project.testruns || []).map(({ artifactDir, command, ...run }) => run);
+  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate);
   return safe;
 }
 function accepted(res, obj) { json(res, 202, { ok: true, ...obj }); }
@@ -303,14 +304,13 @@ async function api(req, res, url, body, hostAdapters, eventBroadcast = broadcast
     if (!['approve', 'reject'].includes(body.decision)) return fail(res, 400, 'decision 必须是 approve 或 reject');
     if (g.status !== 'pending') return fail(res, 400, '该门禁已处理');
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
-    if (body.decision === 'reject' && !note) return fail(res, 400, '驳回需要填写审批意见');
     g.status = body.decision === 'approve' ? 'approved' : 'rejected';
     g.decidedAt = store.now();
     g.decision = body.decision;
     g.decisionNote = note;
-    g.decidedBy = typeof c.owner === 'string' && c.owner.trim() ? c.owner.trim().slice(0, 80) : '';
+    delete g.decidedBy;
     store.touch(c); store.persist();
-    feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `负责人${body.decision === 'approve' ? '通过' : '驳回'}门禁：${g.title}` });
+    feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `质量门禁${body.decision === 'approve' ? '已通过' : '已驳回'}：${g.title}` });
     emitProject(c.id);
     ok(res, { gate: g });
     return true;

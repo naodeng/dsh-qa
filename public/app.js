@@ -460,19 +460,20 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (otherToggle) otherToggle.checked = showOther;
     const query = state.skillSearch.trim().toLowerCase();
     const source = state.skillFilter || 'all';
+    const sourceSkills = source === 'installed' ? skills : defaultSkills;
     const filterCounts = {
       all: defaultSkills.length,
       type: defaultSkills.filter((skill) => skill.categoryId === 'type').length,
       workflow: defaultSkills.filter((skill) => skill.categoryId === 'workflow').length,
       plus: defaultSkills.filter((skill) => skill.categoryId === 'plus').length,
-      installed: defaultSkills.filter((skill) => skill.installed).length,
+      installed: skills.filter((skill) => skill.installed).length,
     };
     $$('[data-skill-filter]').forEach((button) => {
       const key = `skills.filter${button.dataset.skillFilter.charAt(0).toUpperCase()}${button.dataset.skillFilter.slice(1)}`;
       button.textContent = `${t(key)} ${filterCounts[button.dataset.skillFilter] ?? 0}`;
     });
     setTabSelection('.skills-filters', '[data-skill-filter]', 'skillFilter', source);
-    const filtered = defaultSkills.filter((skill) => {
+    const filtered = sourceSkills.filter((skill) => {
       if (source === 'installed' && !skill.installed) return false;
       if (source !== 'all' && source !== 'installed' && skill.categoryId !== source) return false;
       return !query || `${skill.name} ${skill.title} ${skill.description}`.toLowerCase().includes(query);
@@ -629,6 +630,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function setDashboardChatContext(id) {
     if (!id) return;
+    if (state.activeProjectId === id && state.activeProject) {
+      const input = $('#chat-input');
+      if (input?.offsetParent) input.focus();
+      return;
+    }
     loadChat(id, false).then(() => {
       const input = $('#chat-input');
       if (input?.offsetParent) input.focus();
@@ -655,7 +661,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     // sendDshMessage()/waitForDshTurn() call and would otherwise be detached.
     const chatTurnActive = state.dsh.busy || sendingMessage;
     if (!chatTurnActive && (view === 'assistant' || view === 'dashboard')) {
-      initializeDshChat({ initialize: Boolean(state.activeProject) });
+      initializeDshChat({ initialize: Boolean(state.activeProject) }).catch((error) => toast(error.message, 'err'));
     }
     if (view === 'dashboard') renderDashboard();
     if (view === 'board') {
@@ -674,7 +680,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     await loadChat(id, false);
   }
   async function openProjectDetail(id, returnView = state.view === 'project-detail' ? state.detailReturnView : state.view) {
-    state.detailReturnView = ['dashboard', 'board', 'assistant'].includes(returnView) ? returnView : 'board';
+    state.detailReturnView = ['dashboard', 'board', 'assistant', 'calendar'].includes(returnView) ? returnView : 'board';
     const changingProject = state.detailProjectId !== id;
     if (changingProject) {
       state.detailProject = null;
@@ -701,8 +707,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function updateProjectDetailBackLabel() {
     const labels = currentLang() === 'en'
-      ? { dashboard: '← Back to dashboard', board: '← Back to project kanban', assistant: '← Back to DSH QA chat' }
-      : { dashboard: '← 返回测试首页', board: '← 返回项目看板', assistant: '← 返回 DSH 测试对话' };
+      ? { dashboard: '← Back to dashboard', board: '← Back to project kanban', assistant: '← Back to DSH QA chat', calendar: '← Back to calendar' }
+      : { dashboard: '← 返回测试首页', board: '← 返回项目看板', assistant: '← 返回 DSH 测试对话', calendar: '← 返回日历排期' };
     $('#btn-project-detail-back').textContent = labels[state.detailReturnView] || labels.board;
   }
 
@@ -744,7 +750,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   }
   function actionDays(item) {
     if (!item?.dueAt) return null;
-    const due = new Date(item.dueAt);
+    const dateOnly = typeof item.dueAt === 'string' && item.dueAt.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const due = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(item.dueAt);
     if (Number.isNaN(due.getTime())) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
@@ -757,6 +764,9 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (days === 0) return `<span class="attention-due warn">${esc(localizedText('今天到期', 'Due today'))}</span>`;
     if (days <= 7) return `<span class="attention-due warn">${esc(localizedText(`${days} 天后到期`, `Due in ${days}d`))}</span>`;
     return '';
+  }
+  function isOverdueOrBlocked(item) {
+    return item.status === 'blocked' || actionDays(item) < 0;
   }
   function actionVerb(item) {
     if (!item.actionRequired) return localizedText('监控中', 'Monitoring');
@@ -867,7 +877,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       $('#nav-alert-count').classList.add('hidden');
       return;
     }
-    const queue = state.actionFilter === 'overdue' ? state.actionQueue.filter((item) => actionPriorityClass(item) === 'danger') : state.actionQueue;
+    const queue = state.actionFilter === 'overdue' ? state.actionQueue.filter(isOverdueOrBlocked) : state.actionQueue;
     const required = queue.filter((item) => item.kind !== 'workflow').slice(0, 5);
     const suggestions = queue.filter((item) => item.kind === 'workflow').slice(0, Math.max(0, 5 - required.length));
     const errorNotice = state.actionQueueError
@@ -995,7 +1005,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const selected = itemsOn(state.selectedDate);
     $('#mini-agenda').innerHTML = (selected.length ? selected.slice(0, 2).map((item) => `
       <div class="mini-agenda-item" data-project-id="${item.projectId}"><i style="background:${item.type === 'milestone' ? 'var(--amber)' : 'var(--blue)'}"></i><div><b>${esc(item.title)}</b><span>${esc(item.projectTitle)}</span></div></div>`).join('') : `<div class="mini-agenda-item"><i style="background:var(--color-rule)"></i><div><b>${fmtDate(state.selectedDate)}${t('calendar.none')}</b><span>${t('calendar.noneTip')}</span></div></div>`) + `<button class="mini-agenda-add" type="button">${t('calendar.add')}</button>`;
-    $$('.mini-agenda-item[data-project-id]', $('#mini-agenda')).forEach((el) => el.addEventListener('click', () => openProject(el.dataset.projectId)));
+    $$('.mini-agenda-item[data-project-id]', $('#mini-agenda')).forEach((el) => el.addEventListener('click', () => openProjectDetail(el.dataset.projectId)));
     $('.mini-agenda-add', $('#mini-agenda')).addEventListener('click', () => openScheduleModal(state.selectedDate));
   }
   function renderFullCalendar() {
@@ -1056,7 +1066,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       });
     });
     $$('.day-add', $('#full-calendar')).forEach((el) => el.addEventListener('click', (event) => { event.stopPropagation(); openScheduleModal(el.closest('.full-day').dataset.date); }));
-    $$('.day-event', $('#full-calendar')).forEach((el) => el.addEventListener('click', (event) => { event.stopPropagation(); openProject(el.dataset.projectId); }));
+    $$('.day-event', $('#full-calendar')).forEach((el) => el.addEventListener('click', (event) => { event.stopPropagation(); openProjectDetail(el.dataset.projectId, 'calendar'); }));
     renderSelectedAgenda();
     const monthPrefix = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
     const monthItems = state.schedule.filter((item) => String(item.date || '').startsWith(monthPrefix));
@@ -1069,7 +1079,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const upcoming = state.schedule.filter((item) => item.date >= today && item.date <= localDate(until) && !item.done).slice(0, 10);
     $('#calendar-agenda').innerHTML = upcoming.map((item) => `
       <div class="agenda-card" data-project-id="${item.projectId}"><span class="agenda-date">${fmtDate(item.date)} · ${item.type === 'milestone' ? t('calendar.milestone') : t('calendar.event')}</span><b>${esc(item.title)}</b><span>${esc(item.projectTitle)}</span></div>`).join('') || emptyHtml(t('calendar.agendaEmpty'));
-    $$('.agenda-card', $('#calendar-agenda')).forEach((el) => el.addEventListener('click', () => openProject(el.dataset.projectId)));
+    $$('.agenda-card', $('#calendar-agenda')).forEach((el) => el.addEventListener('click', () => openProjectDetail(el.dataset.projectId, 'calendar')));
   }
   function selectCalendarDate(iso) {
     state.selectedDate = iso;
@@ -1090,7 +1100,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         ${item.note || item.basis ? `<p>${esc(item.note || item.basis)}</p>` : ''}
         <button class="agenda-remove" data-entry-id="${item.id}" data-project-id="${item.projectId}" type="button">删除</button>
       </div>`).join('') : `<div class="selected-empty"><span>这一天还没有安排</span><button class="text-btn" id="empty-add-schedule" type="button">立即添加</button></div>`;
-    $$('.selected-card', $('#calendar-selected')).forEach((el) => el.addEventListener('click', () => openProject(el.dataset.projectId)));
+    $$('.selected-card', $('#calendar-selected')).forEach((el) => el.addEventListener('click', (event) => {
+      if (event.target.closest('button, a')) return;
+      openProjectDetail(el.dataset.projectId, 'calendar');
+    }));
     $$('.agenda-remove', $('#calendar-selected')).forEach((button) => button.addEventListener('click', async (event) => {
       event.stopPropagation();
       if (!await confirmAction('这只会删除当前排期中的日程或里程碑，不会删除项目文件和 DSH 对话。确定继续吗？', { title: '删除排期项', confirmLabel: '删除', danger: true })) return;
@@ -2505,7 +2518,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       <div class="pi-row"><span>${en ? 'Source task' : '来源任务'}</span><b>${esc(task?.title || '')}</b></div>
       <div class="pi-actions"><button class="btn sm" type="button" data-inspector-go="defects">${en ? 'Open defects & risks' : '打开缺陷与风险'}</button></div>`;
     bindInspectorBack(p);
-    $('[data-inspector-go]', el)?.addEventListener('click', () => navigateProjectDetail('defects'));
+    $('[data-inspector-go]', el)?.addEventListener('click', () => navigateProjectDetail('defectsRisks'));
   }
   function renderInspectorEvidence(p, id) {
     const el = $('#project-inspector'); const b = (p.evidenceBundles || []).find((item) => item.id === id); if (!el || !b) return;
@@ -2673,7 +2686,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         const preview = item.type === 'screenshot' ? `<img class="evidence-preview" src="${href}" alt="${localizedText('失败步骤截图', 'Failure step screenshot')}" loading="lazy">` : '';
         return `<div class="evidence-item" data-evidence-item-id="${esc(item.id)}">${preview}<a class="btn sm" href="${href}"${previewable ? ' target="_blank" rel="noopener"' : ' download'}><span>${localizedText(previewable ? '打开' : '下载', previewable ? 'Open' : 'Download')} ${esc(item.relativePath || item.id)} · ${esc(item.mimeType || 'application/octet-stream')}</span></a></div>`;
       }).join('') : '';
-      return `<article class="list-item delivery-evidence-bundle" data-evidence-bundle-id="${esc(bundle.id)}"><div class="li-title">${esc(bundle.id)} <span class="badge ${verified ? 'verified' : bundle.state === 'integrity-failed' ? 'danger' : 'warn'}">${esc(stateLabel(bundle))}</span></div><div class="li-meta">${bundle.testRunId ? `${localizedText('测试运行', 'Test run')}：${esc(bundle.testRunId)}` : localizedText('未关联测试运行', 'No linked test run')}${bundle.qualityTaskId ? ` · ${localizedText('质量任务', 'Quality task')}：${esc((p.qualityTasks || []).find((task) => task.id === bundle.qualityTaskId)?.title || bundle.qualityTaskId)}` : ''}</div><div class="delivery-evidence-items">${items || `<p class="li-sub">${verified ? localizedText('此证据包没有可下载项目。', 'This bundle has no downloadable items.') : localizedText('当前状态下不提供下载。', 'Downloads are unavailable in this state.')}</p>`}</div></article>`;
+      return `<article class="list-item delivery-evidence-bundle" data-evidence-bundle-id="${esc(bundle.id)}"><div class="li-title">${esc(bundle.id)} <span class="badge ${verified ? 'verified' : bundle.state === 'integrity-failed' ? 'danger' : 'warn'}">${esc(stateLabel(bundle))}</span><button class="text-link inspector-row-open" type="button" data-inspector-open="evidence" aria-label="${esc(localizedText(`查看证据包详情：${bundle.id}`, `View evidence bundle details: ${bundle.id}`))}">${localizedText('查看详情', 'View details')}</button></div><div class="li-meta">${bundle.testRunId ? `${localizedText('测试运行', 'Test run')}：${esc(bundle.testRunId)}` : localizedText('未关联测试运行', 'No linked test run')}${bundle.qualityTaskId ? ` · ${localizedText('质量任务', 'Quality task')}：${esc((p.qualityTasks || []).find((task) => task.id === bundle.qualityTaskId)?.title || bundle.qualityTaskId)}` : ''}</div><div class="delivery-evidence-items">${items || `<p class="li-sub">${verified ? localizedText('此证据包没有可下载项目。', 'This bundle has no downloadable items.') : localizedText('当前状态下不提供下载。', 'Downloads are unavailable in this state.')}</p>`}</div></article>`;
     }).join('') : projectDetailEmptyHtml(verifiedOnly ? t('detail.delivery.verifiedEmpty') : localizedText('暂无证据包。', 'No evidence bundles.'));
   }
   function activityScheduleRow(item, { badgeClass, badgeText, includeMilestoneId = false }) {
@@ -2954,6 +2967,17 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       return `<article class="list-item host-profile-card" data-host-profile-id="${esc(profile.id)}"><div class="li-title">${esc(version.name || profile.name)} · v${esc(version.version || profile.currentVersion || 1)} <span class="badge">${esc(version.provider)}</span></div><p class="field-note">${localizedText('请先创建质量任务，再开始 Host 执行。', 'Create a quality task before starting a Host execution.')}</p></article>`;
     }).join('');
     const hostSection = `<section class="detail-card execution-card host-execution-card" id="host-execution-card"><div class="detail-card-head"><div><h3>${localizedText('Host 执行配置', 'Host execution profiles')}</h3><p class="field-note">${localizedText('由宿主能力执行受控目标；结果和证据由服务端确认。', 'Run controlled targets through host capabilities; the server confirms results and evidence.')}</p></div><button class="btn primary sm" id="host-ep-add" type="button">＋ ${localizedText('新建 Host 配置', 'New Host profile')}</button></div><div class="list">${hostCards || emptyHtml(localizedText('暂无 Host 执行配置', 'No Host execution profiles yet'))}</div><p class="field-note host-evidence-note">${localizedText('首页不把 Host 返回当作最终交付结论；证据包必须经过服务端校验。', 'The dashboard does not treat a Host response as a final delivery verdict; evidence must pass server-side verification.')}</p></section>`;
+    const selectedTaskCard = $('.quality-task-card[data-quality-task-id]', body);
+    const selectedTaskHeading = selectedTaskCard && $('.quality-task-title', selectedTaskCard);
+    if (selectedTaskHeading) {
+      const inspectTask = document.createElement('button');
+      inspectTask.className = 'text-link inspector-row-open';
+      inspectTask.type = 'button';
+      inspectTask.dataset.inspectorOpen = 'task';
+      inspectTask.setAttribute('aria-label', localizedText(`查看质量任务详情：${selectedTask.title}`, `View quality task details: ${selectedTask.title}`));
+      inspectTask.textContent = localizedText('查看详情', 'View details');
+      selectedTaskHeading.append(inspectTask);
+    }
     $('#quality-task-detail', body)?.insertAdjacentHTML('beforeend', hostSection);
     $('.execution-card:not(.host-execution-card) .list', body).innerHTML = (p.executionProfiles || []).filter((profile) => profile.kind !== 'host').map((profile) => `<div class="list-item"><div class="li-title">${esc(profile.name)} · v${profile.currentVersion || profile.version || 1}</div></div>`).join('') || emptyHtml(localizedText('暂无执行配置', 'No execution profiles'));
     const runHostExecution = async (profile, qualityTaskId, targetValue, capability, action = 'start', card) => {
@@ -3567,7 +3591,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         evidenceMarkup ? `<div class="defect-evidence"><b>${esc(t('detail.defects.evidence'))}</b>${evidenceMarkup}</div>` : '',
       ].filter(Boolean).join('');
       return `<article class="list-item" data-defect-id="${esc(defect.id)}">
-        <div class="li-title"><span data-user-content>${esc(defect.title)}</span> <span class="badge ${defect.severity === 'critical' || defect.severity === 'major' ? 'danger' : ''}">${esc(severity || defect.severity || localizedText('未分级', 'Unrated'))}</span></div>
+        <div class="li-title"><span data-user-content>${esc(defect.title)}</span> <span class="badge ${defect.severity === 'critical' || defect.severity === 'major' ? 'danger' : ''}">${esc(severity || defect.severity || localizedText('未分级', 'Unrated'))}</span><button class="text-link inspector-row-open" type="button" data-inspector-open="defect" aria-label="${esc(localizedText(`查看缺陷详情：${defect.title}`, `View defect details: ${defect.title}`))}">${localizedText('查看详情', 'View details')}</button></div>
         <div class="li-sub">${defect.environment ? `<span>${localizedText('环境', 'Environment')}：<span data-user-content>${esc(defect.environment)}</span></span>` : ''}${defect.module ? `<span> · ${localizedText('模块', 'Module')}：<span data-user-content>${esc(defect.module)}</span></span>` : ''}${defect.frequency ? `<span> · ${localizedText('复现频率', 'Frequency')}：<span data-user-content>${esc(defect.frequency)}</span></span>` : ''}</div>
         ${defect.impact ? `<div class="li-meta">${localizedText('影响', 'Impact')}：<span data-user-content>${esc(defect.impact)}</span></div>` : ''}
         ${detailMarkup ? `<details class="defect-details" data-defect-details="${esc(defect.id)}"><summary>${esc(t('detail.defects.expandDetails'))}</summary><div class="defect-details-content">${detailMarkup}</div></details>` : ''}
@@ -3577,7 +3601,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const risksMarkup = risks.map((risk) => {
       const riskTitle = risk.title || risk.description || risk.reason || localizedText('未命名风险', 'Untitled risk');
       const severity = currentLang() === 'en' ? SEVERITY_EN[risk.severity] : SEVERITY_CN[risk.severity];
-      return `<article class="list-item quality-risk-item" data-quality-risk-id="${esc(risk.id || '')}"><div class="li-title"><span data-user-content>${esc(riskTitle)}</span> <span class="badge ${['critical', 'high'].includes(risk.severity) ? 'danger' : 'warn'}">${esc(severity || risk.severity || localizedText('未分级', 'Unrated'))}</span></div><div class="li-meta"><span>${localizedText('来源任务', 'Task')}: <button class="text-link risk-task-link" type="button" data-open-quality-task="${esc(risk.taskId)}" aria-label="${esc(localizedText(`查看质量任务：${risk.taskTitle || '未命名任务'}`, `View quality task: ${risk.taskTitle || 'Untitled task'}`))}">${esc(risk.taskTitle || localizedText('未命名任务', 'Untitled task'))}</button></span>${risk.assessmentStatus ? `<span>${localizedText('评估', 'Assessment')}: ${esc(riskAssessmentLabel(risk.assessmentStatus))}</span>` : ''}${risk.dispositionStatus ? `<span>${localizedText('处置', 'Disposition')}: ${esc(riskDispositionLabel(risk.dispositionStatus))}</span>` : ''}</div>${risk.description && risk.title ? `<div class="li-sub" data-user-content>${esc(risk.description)}</div>` : ''}</article>`;
+      return `<article class="list-item quality-risk-item" data-quality-risk-id="${esc(risk.id || '')}"><div class="li-title"><span data-user-content>${esc(riskTitle)}</span> <span class="badge ${['critical', 'high'].includes(risk.severity) ? 'danger' : 'warn'}">${esc(severity || risk.severity || localizedText('未分级', 'Unrated'))}</span><button class="text-link inspector-row-open" type="button" data-inspector-open="risk" aria-label="${esc(localizedText(`查看风险详情：${riskTitle}`, `View risk details: ${riskTitle}`))}">${localizedText('查看详情', 'View details')}</button></div><div class="li-meta"><span>${localizedText('来源任务', 'Task')}: <button class="text-link risk-task-link" type="button" data-open-quality-task="${esc(risk.taskId)}" aria-label="${esc(localizedText(`查看质量任务：${risk.taskTitle || '未命名任务'}`, `View quality task: ${risk.taskTitle || 'Untitled task'}`))}">${esc(risk.taskTitle || localizedText('未命名任务', 'Untitled task'))}</button></span>${risk.assessmentStatus ? `<span>${localizedText('评估', 'Assessment')}: ${esc(riskAssessmentLabel(risk.assessmentStatus))}</span>` : ''}${risk.dispositionStatus ? `<span>${localizedText('处置', 'Disposition')}: ${esc(riskDispositionLabel(risk.dispositionStatus))}</span>` : ''}</div>${risk.description && risk.title ? `<div class="li-sub" data-user-content>${esc(risk.description)}</div>` : ''}</article>`;
     }).join('');
     body.innerHTML = `<div class="project-workspace-stack"><section class="project-workspace-group"><div class="project-workspace-group-head"><h3>${localizedText('缺陷记录', 'Defects')}</h3><span class="badge">${defects.length}</span></div><div class="list" id="defect-records">${defectsMarkup || projectDetailEmptyHtml(localizedText('暂无缺陷记录。', 'No defect records.'))}</div></section><section class="project-workspace-group"><div class="project-workspace-group-head"><h3>${localizedText('质量任务风险', 'Quality task risks')}</h3><span class="badge">${risks.length}</span></div><div class="list" id="quality-risk-records">${risksMarkup || projectDetailEmptyHtml(localizedText('暂无质量风险。', 'No quality risks.'))}</div></section></div>`;
     const defectGroupHead = $('.project-workspace-group-head', body);
@@ -3660,9 +3684,9 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       const summary = gate.summary || explanation;
       const taskMeta = taskTitle ? `<div class="li-meta">${localizedText('质量任务', 'Quality task')}：<span data-user-content>${esc(taskTitle)}</span></div>` : '';
       const audit = !computed && gate.decision
-        ? `<div class="gate-audit"><span>${localizedText('审批人', 'Approver')}：${esc(gate.decidedBy || localizedText('未记录', 'Not recorded'))}</span><span>${esc(gate.decidedAt ? fmtDateFull(gate.decidedAt) : '')}</span>${gate.decisionNote ? `<span class="gate-audit-note">${localizedText('意见', 'Note')}：${esc(gate.decisionNote)}</span>` : ''}</div>`
+        ? `<div class="gate-audit"><span>${localizedText('审批人', 'Approver')}：${localizedText('未记录', 'Not recorded')}</span><span>${esc(gate.decidedAt ? fmtDateFull(gate.decidedAt) : '')}</span>${gate.decisionNote ? `<span class="gate-audit-note">${localizedText('意见', 'Note')}：${esc(gate.decisionNote)}</span>` : ''}</div>`
         : '';
-      const actions = !computed && gate.status === 'pending' ? `<div class="gate-decision"><label class="gate-decision-field"><span>${localizedText('审批意见', 'Approval note')}</span><textarea data-decision-note rows="2" placeholder="${esc(localizedText('通过可留空；驳回必须说明原因。', 'Optional when approving; required when rejecting.'))}"></textarea></label><div class="gate-decision-actions"><button class="btn sm" data-decision="reject" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>${localizedText('驳回', 'Reject')}</button><button class="btn primary" data-decision="approve" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>${localizedText('通过门禁', 'Approve gate')}</button></div><p class="gate-decision-hint">${localizedText('通过后会记录为负责人审批，并允许流程继续。审批决定不可撤回。', 'Approval records an owner decision and lets the workflow continue. It cannot be undone.')}</p></div>` : '';
+      const actions = !computed && gate.status === 'pending' ? `<div class="gate-decision"><label class="gate-decision-field"><span>${localizedText('审批意见', 'Approval note')}</span><textarea data-decision-note rows="2" placeholder="${esc(localizedText('通过可留空；驳回必须说明原因。', 'Optional when approving; required when rejecting.'))}"></textarea></label><div class="gate-decision-actions"><button class="btn sm" data-decision="reject" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>${localizedText('驳回', 'Reject')}</button><button class="btn primary" data-decision="approve" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>${localizedText('通过门禁', 'Approve gate')}</button></div><p class="gate-decision-hint">${localizedText('通过后会记录决定并允许流程继续。审批决定不可撤回。', 'Approval records the decision and lets the workflow continue. It cannot be undone.')}</p></div>` : '';
       const gateTypeLabel = (currentLang() === 'en' ? GATE_EN : GATE_CN)[gate.type] || gate.type || localizedText('质量门禁', 'Quality gate');
       return `<div class="list-item" data-gate-id="${esc(gate.id)}"${gate.qualityTaskId ? ` data-quality-task-id="${esc(gate.qualityTaskId)}"` : ''}><div class="li-title"><span data-user-content>${esc(gate.title || localizedText('质量评估', 'Quality evaluation'))}</span> ${badge} <span class="badge">${esc(gateTypeLabel)}</span></div>${taskMeta}<div class="li-sub" data-user-content>${esc(summary || '')}</div>${actions}${audit}</div>`;
     }).join('');
@@ -3678,8 +3702,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         return;
       }
       const confirmMessage = decision === 'approve'
-        ? localizedText(`通过后，这条门禁会记录为负责人审批通过，并允许流程继续。${note ? `审批意见：${note}` : ''}`, `Approving records an owner decision and allows the workflow to continue.${note ? ` Note: ${note}` : ''}`)
-        : localizedText(`驳回后，流程会停在当前阶段，等待补充证据。${note ? `审批意见：${note}` : ''}`, `Rejecting stops the workflow at this stage until evidence is added.${note ? ` Note: ${note}` : ''}`);
+        ? localizedText(`通过后会记录审批决定，并允许流程继续。${note ? `审批意见：${note}` : ''}`, `Approving records the decision and allows the workflow to continue.${note ? ` Note: ${note}` : ''}`)
+        : localizedText(`驳回只记录决定，不会自动阻止阶段流转。${note ? `审批意见：${note}` : ''}`, `Rejecting records the decision but does not automatically block stage transitions.${note ? ` Note: ${note}` : ''}`);
       if (!await confirmAction(confirmMessage, {
         title: decision === 'approve' ? localizedText('通过质量门禁', 'Approve quality gate') : localizedText('驳回质量门禁', 'Reject quality gate'),
         confirmLabel: decision === 'approve' ? localizedText('确认通过', 'Approve') : localizedText('确认驳回', 'Reject'),
@@ -4617,7 +4641,18 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     $('#btn-project-detail-back').addEventListener('click', () => switchView(state.detailReturnView));
     $('#project-detail-body')?.addEventListener('click', (event) => {
       const p = state.detailProject;
-      if (!p || event.target.closest('select, input, textarea, a, summary')) return;
+      if (!p) return;
+      const inspectorButton = event.target.closest('[data-inspector-open]');
+      if (inspectorButton) {
+        const row = inspectorButton.closest('[data-quality-task-id], [data-quality-risk-id], [data-defect-id], [data-evidence-bundle-id]');
+        const type = inspectorButton.dataset.inspectorOpen;
+        if (type === 'task' && row) renderInspectorTask(p, row.dataset.qualityTaskId);
+        else if (type === 'risk' && row) renderInspectorRisk(p, row.dataset.qualityRiskId);
+        else if (type === 'defect' && row) renderInspectorDefect(p, row.dataset.defectId);
+        else if (type === 'evidence' && row) renderInspectorEvidence(p, row.dataset.evidenceBundleId);
+        return;
+      }
+      if (event.target.closest('button, select, input, textarea, a, summary')) return;
       const requirement = event.target.closest('.requirement-row[data-requirement-id]');
       if (requirement) return renderInspectorRequirement(p, requirement.dataset.requirementId);
       const risk = event.target.closest('[data-quality-risk-id]');
@@ -4719,7 +4754,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     window.addEventListener('resize', syncAssistantPanelAccessibility);
     window.addEventListener('resize', syncProjectDetailActions);
     document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openCommandPalette(); }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !$('#modal-root .modal')) { event.preventDefault(); openCommandPalette(); }
       if (event.key === 'Escape') {
         if (document.body.classList.contains('mobile-cases-open') || document.body.classList.contains('mobile-context-open')) {
           event.preventDefault();

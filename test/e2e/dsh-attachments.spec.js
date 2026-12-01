@@ -41,6 +41,19 @@ test('standalone mode explains that native attachments require DSH', async ({ pa
   await expect(page.locator('#chat-file-input')).toHaveAttribute('aria-label', 'Choose chat attachments');
 });
 
+test('switching views reports DSH history refresh errors without an unhandled rejection', async ({ page }) => {
+  const fixture = await createEmbeddedFixture(page);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const previousErrors = fixture.historyErrorResponses;
+  fixture.failNextHistorySnapshot = true;
+
+  await page.locator('[data-view="dashboard"]').click();
+  await expect.poll(() => fixture.historyErrorResponses).toBe(previousErrors + 1);
+  await expect(page.locator('#toast-root .toast.err')).toContainText('历史快照暂不可读');
+  expect(pageErrors).toEqual([]);
+});
+
 test('selects and removes attachments without uploading until Send', async ({ page }) => {
   const fixture = await createEmbeddedFixture(page);
   const frame = fixture.frame;
@@ -621,6 +634,8 @@ async function createEmbeddedFixture(page, options = {}) {
     rejectNextPromptAsMissing: Boolean(options.rejectNextPromptAsMissing),
     holdNextHistorySnapshot: false,
     releaseHistorySnapshot: null,
+    failNextHistorySnapshot: false,
+    historyErrorResponses: 0,
     holdNextPrompt: Boolean(options.holdPrompt),
     holdNextTurn: Boolean(options.holdNextTurn),
     releaseTurn: null,
@@ -801,6 +816,12 @@ async function createEmbeddedFixture(page, options = {}) {
         && projectSessionCreateCalls(fixture) > fixture.projectSessionCreateCallsAtReady
         && sessionId === SESSION_ID) {
         socket.send(JSON.stringify({ type: 'error', streamId: message.streamId, error: { message: '历史记录暂时不可读' } }));
+        return;
+      }
+      if (fixture.failNextHistorySnapshot) {
+        fixture.failNextHistorySnapshot = false;
+        fixture.historyErrorResponses += 1;
+        socket.send(JSON.stringify({ type: 'error', streamId: message.streamId, error: { message: '历史快照暂不可读' } }));
         return;
       }
       const records = fixture.recordsBySession.get(sessionId) || [];

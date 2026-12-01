@@ -857,7 +857,8 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     const c = store.getProject(parts[2]);
     const gate = c?.gates?.find((item) => item.id === parts[4]);
     if (!gate) return fail(res, 404, '门禁不存在');
-    return ok(res, { gate });
+    const { decidedBy, ...safeGate } = gate;
+    return ok(res, { gate: safeGate });
   }
 
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'gates' && parts[4] && parts[5] === 'exceptions' && m('POST')) {

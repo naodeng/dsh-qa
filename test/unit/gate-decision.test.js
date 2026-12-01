@@ -52,7 +52,7 @@ async function decide(projectId, gateId, body) {
   return { status: response.status, payload: await response.json() };
 }
 
-test('approving a gate records the owner note, author, and timestamp', async () => {
+test('gate decisions keep the optional note without inventing an approver identity', async () => {
   const project = pendingProject();
   const { status, payload } = await decide(project.id, 'gate_pending', {
     decision: 'approve',
@@ -62,28 +62,40 @@ test('approving a gate records the owner note, author, and timestamp', async () 
   assert.equal(status, 200);
   assert.equal(payload.gate.status, 'approved');
   assert.equal(payload.gate.decisionNote, 'P0 用例已覆盖幂等与并发，同意进入执行。');
-  assert.equal(payload.gate.decidedBy, '张测试', 'server must use the project owner, not the request body');
+  assert.equal(Object.hasOwn(payload.gate, 'decidedBy'), false, 'the unauthenticated API must not invent an approver');
   assert.ok(payload.gate.decidedAt);
 
   const stored = store.getProject(project.id).gates.find((gate) => gate.id === 'gate_pending');
   assert.equal(stored.decisionNote, 'P0 用例已覆盖幂等与并发，同意进入执行。');
-  assert.equal(stored.decidedBy, '张测试');
+  assert.equal(Object.hasOwn(stored, 'decidedBy'), false);
 });
 
-test('rejecting a gate requires a note and keeps the workflow at the current stage', async () => {
+test('the existing API still accepts a rejection without a note', async () => {
   const project = pendingProject();
   const withoutNote = await decide(project.id, 'gate_reject', { decision: 'reject', decidedBy: '张测试' });
-  assert.equal(withoutNote.status, 400);
-  assert.match(withoutNote.payload.error, /审批意见/);
+  assert.equal(withoutNote.status, 200);
+  assert.equal(withoutNote.payload.gate.status, 'rejected');
+  assert.equal(withoutNote.payload.gate.decisionNote, '');
+});
 
-  const withNote = await decide(project.id, 'gate_reject', {
-    decision: 'reject',
-    note: '缺少退款并发压测证据。',
-    decidedBy: '张测试',
-  });
-  assert.equal(withNote.status, 200);
-  assert.equal(withNote.payload.gate.status, 'rejected');
-  assert.equal(withNote.payload.gate.decisionNote, '缺少退款并发压测证据。');
+test('project and gate reads do not expose legacy unverified approver names', async () => {
+  const project = pendingProject();
+  const gate = project.gates.find((item) => item.id === 'gate_pending');
+  gate.status = 'approved';
+  gate.decision = 'approve';
+  gate.decidedAt = store.now();
+  gate.decidedBy = '无法验证的负责人姓名';
+  store.touch(project);
+  store.persist();
+
+  const projectResponse = await fetch(`${base}/api/projects/${project.id}`);
+  const projectPayload = await projectResponse.json();
+  const projectGate = projectPayload.project.gates.find((item) => item.id === gate.id);
+  assert.equal(Object.hasOwn(projectGate, 'decidedBy'), false);
+
+  const gateResponse = await fetch(`${base}/api/projects/${project.id}/gates/${gate.id}`);
+  const gatePayload = await gateResponse.json();
+  assert.equal(Object.hasOwn(gatePayload.gate, 'decidedBy'), false);
 });
 
 test('a decided gate cannot be decided twice', async () => {
