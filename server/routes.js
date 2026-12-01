@@ -32,6 +32,7 @@ function publicProject(project) {
   const { artifactRoot, evidenceBundles, ...safe } = project;
   safe.evidenceBundles = (evidenceBundles || []).map(publicEvidence);
   safe.testruns = (project.testruns || []).map(({ artifactDir, command, ...run }) => run);
+  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate);
   return safe;
 }
 function accepted(res, obj) { json(res, 202, { ok: true, ...obj }); }
@@ -302,11 +303,14 @@ async function api(req, res, url, body, hostAdapters, eventBroadcast = broadcast
     if (g.kind === 'computed') return fail(res, 400, '计算门禁只能通过例外记录处理');
     if (!['approve', 'reject'].includes(body.decision)) return fail(res, 400, 'decision 必须是 approve 或 reject');
     if (g.status !== 'pending') return fail(res, 400, '该门禁已处理');
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     g.status = body.decision === 'approve' ? 'approved' : 'rejected';
     g.decidedAt = store.now();
     g.decision = body.decision;
+    g.decisionNote = note;
+    delete g.decidedBy;
     store.touch(c); store.persist();
-    feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `负责人${body.decision === 'approve' ? '通过' : '驳回'}门禁：${g.title}` });
+    feedAndBroadcast({ type: 'gate', projectId: c.id, projectTitle: c.title, label: `质量门禁${body.decision === 'approve' ? '已通过' : '已驳回'}：${g.title}` });
     emitProject(c.id);
     ok(res, { gate: g });
     return true;
@@ -325,7 +329,7 @@ function staticFile(req, res, url) {
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end('forbidden'); return; }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
   const ext = path.extname(file).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   fs.createReadStream(file).pipe(res);
 }
 

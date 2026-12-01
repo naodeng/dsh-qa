@@ -168,3 +168,43 @@ test('迟到的项目门禁汇总不会覆盖另一个项目', async ({ page }) 
   await expect(page.locator('#quality-gate-status')).toHaveText('项目级 · 未评估');
   await expect(page.locator('#quality-gate-summary')).not.toContainText('project-a-only-blocker');
 });
+
+test('门禁审批面板要求驳回填写意见并提交审批留痕', async ({ page }) => {
+  const title = `门禁审批面板-${Date.now()}`;
+  const project = (await (await page.request.post('/api/projects', { data: { title, createWorkspace: false } })).json()).project;
+  const gate = { id: 'gate_ui_decision', kind: 'approval', type: 'case_review', status: 'pending', title: '用例评审（UI）', summary: '4 条 P0/P1 用例待评审', checks: [] };
+  let posted = null;
+  await page.route(`**/api/projects/${project.id}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.project.gates = [gate];
+    await route.fulfill({ response, json: payload });
+  });
+  await page.route(`**/api/projects/${project.id}/gates/gate_ui_decision/decide`, async (route) => {
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, gate: { ...gate, status: 'approved', decision: 'approve', decidedAt: new Date().toISOString(), decidedBy: '张测试', decisionNote: posted?.note } }) });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: '项目看板' }).click();
+  await page.locator('.card').filter({ hasText: title }).click();
+  await page.locator('#project-detail-tabs [data-detail-tab="delivery"]').click();
+  const gateCard = page.locator('#detail-delivery-gates [data-gate-id="gate_ui_decision"]');
+  await expect(gateCard).toContainText('待负责人审批');
+  await expect(gateCard).toContainText('审批意见');
+  await expect(gateCard.getByRole('button', { name: '通过门禁' })).toBeVisible();
+  await expect(gateCard.getByRole('button', { name: '驳回' })).toBeVisible();
+
+  await gateCard.getByRole('button', { name: '驳回' }).click();
+  await expect(page.locator('#toast-root .toast.err')).toContainText('驳回需要填写审批意见');
+  expect(posted).toBeNull();
+
+  await gateCard.locator('[data-decision-note]').fill('4 条用例已覆盖幂等与并发，同意进入执行。');
+  await gateCard.getByRole('button', { name: '通过门禁' }).click();
+  await page.getByRole('button', { name: '确认通过' }).click();
+  await expect.poll(() => posted).not.toBeNull();
+  expect(posted.decision).toBe('approve');
+  expect(posted.note).toContain('4 条用例已覆盖幂等与并发');
+  await expect(page.locator('#toast-root .toast.ok')).toContainText('门禁已处理');
+});

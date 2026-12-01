@@ -5,7 +5,7 @@ test.describe('DSH 测试对话页', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'DSH 测试对话' }).click();
 
-    for (const selector of ['#btn-collapse-rail', '#btn-collapse-cases', '#btn-collapse-context']) {
+    for (const selector of ['#btn-collapse-cases', '#btn-collapse-context']) {
       await expect(page.locator(`${selector} svg`)).toBeVisible();
     }
 
@@ -17,7 +17,7 @@ test.describe('DSH 测试对话页', () => {
   test('项目雷达的实时状态徽标文字保持可见', async ({ page }) => {
     await page.goto('/');
     const liveBadge = page.locator('#context-panel .live-dot');
-    await expect(liveBadge).toHaveText('LIVE');
+    await expect(liveBadge).toHaveText('实时');
 
     const colors = await liveBadge.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -38,7 +38,7 @@ test.describe('DSH 测试对话页', () => {
     try {
       await page.goto('/');
       await page.getByRole('button', { name: 'DSH 测试对话' }).click();
-      const navLabel = page.locator('#rail .nav-item[data-view="assistant"] span');
+      const navLabel = page.locator('#btn-topbar-chat span');
       const navHeight = await navLabel.evaluate((element) => element.getBoundingClientRect().height);
       const navLineHeight = await navLabel.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
       expect(navHeight).toBeLessThanOrEqual(navLineHeight + 1);
@@ -77,7 +77,7 @@ test.describe('DSH 测试对话页', () => {
     await page.reload();
 
     await expect(page.locator('#rail')).toHaveCSS('width', '208px');
-    const navLabel = page.locator('#rail .nav-item[data-view="assistant"] span');
+    const navLabel = page.locator('#btn-topbar-chat span');
     const navHeight = await navLabel.evaluate((element) => element.getBoundingClientRect().height);
     const navLineHeight = await navLabel.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
     expect(navHeight).toBeLessThanOrEqual(navLineHeight + 1);
@@ -94,8 +94,8 @@ test.describe('DSH 测试对话页', () => {
   test('手机宽度仍可从窄导航进入 DSH 对话主面板', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await expect(page.locator('.nav-item[aria-label="DSH 测试对话"]')).toBeVisible();
-    await page.locator('.nav-item[aria-label="DSH 测试对话"]').click();
+    await expect(page.locator('#mobile-nav [data-view="assistant"]:visible')).toBeVisible();
+    await page.locator('#mobile-nav [data-view="assistant"]:visible').click();
     await expect(page.locator('#view-assistant')).toBeVisible();
     await expect(page.locator('#chat-pane')).toBeVisible();
   });
@@ -103,7 +103,7 @@ test.describe('DSH 测试对话页', () => {
   test('平板与手机布局保留聊天宽度、侧栏入口和项目操作', async ({ page }) => {
     await page.setViewportSize({ width: 1216, height: 900 });
     await page.goto('/');
-    await page.locator('[data-view="assistant"]').click();
+    await page.locator('[data-view="assistant"]:visible').first().click();
     await expect(page.locator('#btn-mobile-cases')).toBeVisible();
     await expect(page.locator('#btn-mobile-context')).toBeVisible();
     await expect(page.locator('#case-resizer')).toBeHidden();
@@ -121,14 +121,7 @@ test.describe('DSH 测试对话页', () => {
 
     await page.locator('#btn-mobile-cases').click();
     await expect(page.locator('#btn-mobile-cases')).toHaveAttribute('aria-expanded', 'true');
-    await page.waitForFunction(() => {
-      const drawer = document.querySelector('#case-sidebar').getBoundingClientRect();
-      const rail = document.querySelector('#rail').getBoundingClientRect();
-      return Math.abs(drawer.x - rail.right) < 1;
-    });
-    const drawer = await page.locator('#case-sidebar').boundingBox();
-    const rail = await page.locator('#rail').boundingBox();
-    expect(Math.abs(drawer.x - rail.x - rail.width)).toBeLessThanOrEqual(1);
+    await expect(page.locator('#case-sidebar')).toBeVisible();
     await page.locator('#case-list .case-item').first().click();
     await expect(page.locator('#btn-mobile-cases')).toHaveAttribute('aria-expanded', 'false');
     await page.waitForFunction(() => document.querySelector('#case-sidebar').getBoundingClientRect().right <= 1);
@@ -157,7 +150,7 @@ test.describe('DSH 测试对话页', () => {
       await route.fulfill({ response, body: JSON.stringify({ ...board, projects: [] }) });
     });
     await page.goto('/');
-    await page.locator('[data-view="assistant"]').click();
+    await page.locator('[data-view="assistant"]:visible').first().click();
 
     await expect(page.locator('.chat-empty-no-project')).toContainText('先选择一个项目');
     await expect(page.locator('[data-empty-select-project]')).toBeVisible();
@@ -172,7 +165,7 @@ test.describe('DSH 测试对话页', () => {
 
   test('独立模式不再显示连接中或允许提交 DSH 对话', async ({ page }) => {
     await page.goto('/');
-    await page.locator('[data-view="assistant"]').click();
+    await page.locator('[data-view="assistant"]:visible').first().click();
 
     await expect(page.locator('.chat-empty-standalone')).toContainText('请从 DSH 侧边栏打开工作台');
     await expect(page.locator('.dsh-prompt')).toHaveCount(0);
@@ -205,7 +198,7 @@ test.describe('DSH 测试对话页', () => {
     await expect(page.locator('.brand-copy')).toContainText('QA Workbench');
     await page.locator('#st-close').click();
     await page.getByRole('button', { name: 'DSH Test Chat' }).click();
-    await expect(page.locator('#chat-head .chat-mode-label')).toContainText('Test Mode');
+    await expect(page.locator('#service-status span')).toContainText('Open from DSH');
     await page.locator('#btn-settings').click();
     await page.locator('[data-settings-lang="zh"]').click();
     await expect(page.locator('.brand-copy')).toContainText('QA 工作台');
@@ -243,4 +236,30 @@ test.describe('DSH 测试对话页', () => {
       await page.request.delete(`/api/projects/${encodeURIComponent(created.project.id)}`);
     }
   });
+});
+
+test('输入法组合输入时按回车不会发送消息', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    const input = document.querySelector('#chat-input');
+    const before = document.querySelectorAll('.toast').length;
+    input.value = '测试需求';
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    const event = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229, bubbles: true, cancelable: true });
+    const dispatchResult = input.dispatchEvent(event);
+    return { value: input.value, toasts: document.querySelectorAll('.toast').length - before, dispatchResult };
+  });
+  expect(result.value).toBe('测试需求');
+  expect(result.toasts).toBe(0);
+  // A composing Enter must not be consumed as submit.
+  expect(result.dispatchResult).toBe(true);
+});
+
+test('对话输入、日志与停止按钮具备可访问语义', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#chat-msgs')).toHaveAttribute('role', 'log');
+  await expect(page.locator('#chat-msgs')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.getByLabel('描述测试任务或输入技能命令')).toHaveCount(1);
+  await expect(page.locator('#btn-stop')).toHaveAttribute('aria-label', '停止生成');
+  await expect(page.locator('#btn-send')).toHaveAttribute('aria-label', '发送');
 });

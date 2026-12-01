@@ -162,7 +162,10 @@ test('published package shape exposes bundle patches and removes legacy preset s
   assert.equal(packageManifest.exports?.['./cordis.patch.yml'], './cordis.patch.yml');
   assert.equal(packageManifest.exports?.['./preset/qa/cordis.patch.yml'], './preset/qa/cordis.patch.yml');
   assert.equal(packageManifest.exports?.['./preset/quality-control/cordis.patch.yml'], './preset/quality-control/cordis.patch.yml');
+  assert.equal(packageManifest.exports?.['./icon'], './icon.svg');
   assert.ok(packageManifest.files?.includes('preset'), 'published package must include preset bundles');
+  assert.ok(packageManifest.files?.includes('icon.svg'), 'published package must include the plugin icon');
+  assert.ok(fs.existsSync(path.join(root, 'icon.svg')), 'plugin icon must exist at the package root');
   for (const legacyPath of [
     'preset/qa/agent.cordis.yml',
     'preset/qa/preset.yml',

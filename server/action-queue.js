@@ -212,7 +212,7 @@ function localRunAction(project, run) {
 function addGateActions(items, project) {
   for (const gate of project.gates || []) {
     if (!gate?.id) continue;
-    const common = { project, entityId: gate.id, sourceType: 'gate', sourceId: gate.id, dueAt: gate.requestedAt, tab: 'gates', reasonArgs: { title: cleanText(gate.title, '质量门禁', 160) } };
+    const common = { project, entityId: gate.id, sourceType: 'gate', sourceId: gate.id, tab: 'gates', reasonArgs: { title: cleanText(gate.title, '质量门禁', 160) } };
     if (gate.status === 'pending') items.push(action({ ...common, kind: 'gate_approval', priority: 'medium', status: 'needs_action', actionRequired: true, titleKey: 'action.gateApproval.title', reasonCode: 'gate_approval' }));
     else if (gate.verdict === 'BLOCK') items.push(action({ ...common, kind: 'gate_block', priority: 'critical', status: 'blocked', actionRequired: true, titleKey: 'action.gateBlock.title', reasonCode: 'gate_block' }));
     else if (gate.verdict === 'WARN') items.push(action({ ...common, kind: 'gate_warn', priority: 'medium', status: 'needs_action', actionRequired: true, titleKey: 'action.gateWarn.title', reasonCode: 'gate_warn' }));
@@ -286,7 +286,7 @@ function sortActions(left, right) {
   return (PRIORITY_RANK[right.priority] - PRIORITY_RANK[left.priority])
     || (Number(right.actionRequired) - Number(left.actionRequired))
     || (STATUS_RANK[right.status] - STATUS_RANK[left.status])
-    || (left.dueAt ? (right.dueAt ? left.dueAt.localeCompare(right.dueAt) : -1) : (right.dueAt ? 1 : 0))
+    || (left.dueAt && right.dueAt ? left.dueAt.localeCompare(right.dueAt) : left.dueAt ? 1 : right.dueAt ? -1 : 0)
     || left.projectId.localeCompare(right.projectId)
     || left.entityId.localeCompare(right.entityId)
     || left.id.localeCompare(right.id);

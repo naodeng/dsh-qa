@@ -52,6 +52,19 @@ test('readActionQueue filters by project before applying the limit', () => {
   assert.deepEqual(result.items.map((item) => item.id), ['gate_approval:target_project:target_approval']);
 });
 
+test('pending gate requests do not masquerade as deadline reminders', () => {
+  const project = makeProject({
+    id: 'project_pending_gate',
+    gates: [makeGate({ id: 'gate_pending', status: 'pending', requestedAt: '2026-09-22T12:00:00.000Z' })],
+    milestones: [{ id: 'milestone_future', title: 'UAT', dueDate: '2030-04-20', done: false }],
+  });
+
+  const items = buildActionQueue([project], { now: NOW, limit: 50 }).items;
+  const gate = items.find((item) => item.kind === 'gate_approval');
+  assert.equal(gate.dueAt, null);
+  assert.deepEqual(items.map((item) => item.kind), ['gate_approval', 'milestone_due']);
+});
+
 test('readActionQueue returns no items for an unknown project filter', () => {
   const result = readActionQueue({}, { projectId: 'missing_project', listProjects: () => fixtureProjects });
   assert.deepEqual(result.items, []);

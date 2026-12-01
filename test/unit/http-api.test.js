@@ -1021,3 +1021,12 @@ test('quality insights ignore API requires a reason and returns the merged ignor
   assert.equal(payload.decision.reason, '范围外风险');
   assert.equal(store.getProject(projectId).qualityInsightDecisions.length, 1);
 });
+
+test('static assets are revalidated so plugin updates are visible after reload', async () => {
+  for (const pathname of ['/', '/app.js', '/i18n.js', '/v6.css']) {
+    const response = await fetch(`${base}${pathname}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-cache');
+    await response.arrayBuffer();
+  }
+});
