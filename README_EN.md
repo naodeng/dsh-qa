@@ -4,6 +4,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue)](./LICENSE)
 [![Version](https://img.shields.io/badge/version-0.8.0-informational)]()
+[![NPM total downloads](https://img.shields.io/npm/dt/dsh-qa?label=NPM%20total%20downloads&logo=npm)](https://www.npmjs.com/package/dsh-qa)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)]()
 [![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.0-rc.2)
 
@@ -15,24 +16,28 @@
 
 ## Contents
 
-- [Positioning and boundaries](#positioning-and-boundaries)
-- [Workflow and capabilities](#workflow-and-capabilities)
+- [Project overview and scope](#project-overview-and-scope)
+- [Core features and workflow](#core-features-and-workflow)
 - [Install and get started](#install-and-get-started)
+- [Companion QA Skills](#companion-qa-skills)
 - [Data, integrations, and compatibility](#data-integrations-and-compatibility)
-- [Development and documentation](#development-and-documentation)
-- [License and FAQ](#license-and-faq)
+- [Development and verification](#development-and-verification)
+- [Documentation](#documentation)
+- [FAQ](#faq)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Positioning and boundaries
+## Project overview and scope
 
 | Workbench | Primary role | How it relates to dsh-qa |
 | --- | --- | --- |
 | DeepSeek Harness | Provides AI sessions, models, skills, commands, and the plugin runtime | dsh-qa runs as a plugin and uses these native capabilities |
-| dsh-qa | Manages local QA projects, test materials, execution evidence, and quality gates | A structured workflow for one QA user’s day-to-day quality work |
+| dsh-qa | Manages local QA projects, test materials, execution evidence, and quality gates | A structured workflow for one QA user's day-to-day quality work |
 | Team project or test management system | Holds shared team workflows and cross-system records | Keep using an existing system when you need team synchronization; dsh-qa has no WPS or ZenTao connector or remote data sync |
 
 dsh-qa is for QA engineers who want to manage test materials, execution records, and delivery evidence alongside DSH project conversations. Project data stays on the local machine. The workbench does not provide team collaboration, remote repository monitoring, or cross-system data synchronization.
 
-## Workflow and capabilities
+## Core features and workflow
 
 ~~~mermaid
 flowchart LR
@@ -84,18 +89,25 @@ npm install -g dsh-qa
 qabench
 ~~~
 
-To get started, create a test project or iteration, add requirements, acceptance criteria, and accessible code context, then maintain cases and risks and create a quality task. See the [English user guide](./docs/quality-workbench/user-guide-en.md) for execution and gate-evaluation steps.
+### First use
+
+Create a test project or iteration, add requirements, acceptance criteria, and accessible code context, then maintain cases and risks and create a quality task. See the [English user guide](./docs/quality-workbench/user-guide-en.md) for execution and gate-evaluation steps.
+
+## Companion QA Skills
+
+[awesome-qa-skills](https://github.com/naodeng/awesome-qa-skills) is a bilingual library of QA Agent Skills for AI coding agents. It covers requirements analysis, test strategy and cases, functional/API/UI testing, regression, performance, security, and AI, LLM, and agent testing. Use dsh-qa to organize QA projects, execution records, evidence, and quality gates; use the skill library for task-specific testing guidance. Check the [upstream README](https://github.com/naodeng/awesome-qa-skills) for supported tools and installation instructions.
 
 ## Data, integrations, and compatibility
 
-- In plugin mode, projects and materials are stored locally in ~/.dsh/dsh-qa/; DSH stores its own conversations.
+- In plugin mode, projects and materials are stored locally in `~/.dsh/dsh-qa/`; DSH stores its own conversations.
 - Live kanban updates support multiple windows on the same machine. Project data is not synchronized with a team.
 - A quality task can capture supported local Git diff snapshots. dsh-qa does not monitor remote repository changes or pull code.
 - There is no WPS or ZenTao connector. DSH manages models, credentials, and permissions.
+- dsh-qa passed testing with DeepSeek Harness `v0.2.3-alpha.2` (verified on 2026-12-03).
 - The dsh-qa plugin integration was manually verified with DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) on 2026-11-06.
 - Plugin loading, Test Mode (qa), and existing-session display were verified in the official macOS client running DeepSeek Harness v0.2.0-rc.2. The authenticated qa Host Smoke passed 6 tests on the same version. This does not establish independent host validation for the quality-control bundle.
 
-## Development and documentation
+## Development and verification
 
 ~~~bash
 npm ci
@@ -105,21 +117,26 @@ npm test
 
 `public/project-detail-model.js` projects requirement-to-case links into coverage states, counts, and verification points without changing project data.
 
+## Documentation
+
 - [Full installation and user guide](./docs/quality-workbench/user-guide-en.md)
 - [Quality Workbench design and roadmap docs](./docs/quality-workbench/README.md)
 - [Quality delivery workflow diagram](./docs/diagram/quality-workflow/dsh-qa-quality-workflow.svg)
-- [Companion QA Skills](https://github.com/naodeng/awesome-qa-skills)
 - [Changelog](./CHANGELOG.md)
 
-Issues and pull requests are welcome. Review the [PolyForm Noncommercial License 1.0.0](./LICENSE) before use; this project is for non-commercial use only.
-
-## License and FAQ
-
-**License:** [PolyForm Noncommercial 1.0.0](./LICENSE), for non-commercial use only.
+## FAQ
 
 - **No sidebar entry:** Restart DSH Web to load the plugin.
 - **Model unavailable or authentication fails:** Check the provider, model, and credentials in DSH settings.
 - **Skills or commands are missing:** Open the plugin from the DSH sidebar. Standalone mode does not provide DSH sessions.
 - **The quality gate is BLOCK:** Review the delivery report for failed checks, evidence gaps, or risks, then have the owner decide what to address.
+
+## Contributing
+
+Issues and pull requests are welcome. Review the project license below before using or contributing to the project.
+
+## License
+
+[PolyForm Noncommercial License 1.0.0](./LICENSE), for non-commercial use only.
 
 [中文 README](./README.md) · [中文使用指南](./docs/quality-workbench/user-guide-zh-CN.md) · [English user guide](./docs/quality-workbench/user-guide-en.md)
