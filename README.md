@@ -4,6 +4,7 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue)](./LICENSE)
 [![Version](https://img.shields.io/badge/version-0.8.0-informational)]()
+[![NPM 总下载量](https://img.shields.io/npm/dt/dsh-qa?label=NPM%20%E6%80%BB%E4%B8%8B%E8%BD%BD%E9%87%8F&logo=npm)](https://www.npmjs.com/package/dsh-qa)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)]()
 [![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.0-rc.2)
 
@@ -11,18 +12,22 @@
   <img src="./assets/dsh-qa-github-social-preview.jpg" alt="dsh-qa：DeepSeek Harness 本地 QA 工作台" width="960">
 </p>
 
-**dsh-qa 是运行在 DeepSeek Harness（DSH）中的本地 QA 工作台，面向在个人工作环境中管理质量流程的 QA 和测试负责人。**它把测试项目、需求、用例、执行、证据与交付门禁放在一个工作区，并复用 DSH 原生会话、模型、技能和命令。
+**dsh-qa** 是运行在 DeepSeek Harness（DSH）中的本地 QA 工作台，面向在个人工作环境中管理质量流程的 QA 和测试负责人。它把测试项目、需求、用例、执行、证据与交付门禁放在一个工作区，并复用 DSH 原生会话、模型、技能和命令。
 
 ## 目录
 
-- [定位与职责边界](#定位与职责边界)
-- [工作流与主要能力](#工作流与主要能力)
-- [安装与首次使用](#安装与首次使用)
+- [项目简介与职责边界](#项目简介与职责边界)
+- [核心功能与工作流](#核心功能与工作流)
+- [安装与快速开始](#安装与快速开始)
+- [配套 QA Skills](#配套-qa-skills)
 - [数据、集成与兼容性](#数据集成与兼容性)
-- [开发与相关文档](#开发与相关文档)
-- [许可证与常见问题](#许可证与常见问题)
+- [开发与验证](#开发与验证)
+- [文档](#文档)
+- [常见问题](#常见问题)
+- [贡献](#贡献)
+- [许可证](#许可证)
 
-## 定位与职责边界
+## 项目简介与职责边界
 
 | 工作台 | 主要职责 | 与 dsh-qa 的关系 |
 | --- | --- | --- |
@@ -32,7 +37,7 @@
 
 dsh-qa 适合希望在 DSH 项目会话旁维护测试材料、执行记录和交付依据的 QA。项目数据保存在本机；它不承担团队协作平台、远端仓库监控或跨系统数据同步的职责。
 
-## 工作流与主要能力
+## 核心功能与工作流
 
 ~~~mermaid
 flowchart LR
@@ -64,7 +69,7 @@ flowchart LR
 <img src="./assets/dsh-qa-workbench.png" alt="dsh-qa 测试首页与项目质量信息" width="1200">
 </details>
 
-## 安装与首次使用
+## 安装与快速开始
 
 ### 在 DSH Web 中安装（推荐）
 
@@ -84,18 +89,25 @@ npm install -g dsh-qa
 qabench
 ~~~
 
-首次使用时，新建测试项目或迭代，补充需求、验收标准和可访问的代码上下文，再维护用例与风险、创建质量任务。后续执行和门禁操作见[中文使用指南](./docs/quality-workbench/user-guide-zh-CN.md)。
+### 首次使用
+
+新建测试项目或迭代，补充需求、验收标准和可访问的代码上下文，再维护用例与风险、创建质量任务。后续执行和门禁操作见[中文使用指南](./docs/quality-workbench/user-guide-zh-CN.md)。
+
+## 配套 QA Skills
+
+[awesome-qa-skills](https://github.com/naodeng/awesome-qa-skills) 是面向 AI 编码 Agent 的双语 QA Agent Skills / AI 测试技能库，覆盖需求分析、测试策略与用例、功能/API/UI、回归、性能、安全，以及 AI、LLM 与 Agent 测试。dsh-qa 用于组织 QA 项目、执行记录、证据和质量门禁；需要具体测试方法时，可从该技能库中选择适用的 Skill。工具支持范围和安装方式请以[上游 README](https://github.com/naodeng/awesome-qa-skills)为准。
 
 ## 数据、集成与兼容性
 
-- 插件模式的项目与材料保存在本机的 ~/.dsh/dsh-qa/；DSH 对话由 DSH 自己保存。
+- 插件模式的项目与材料保存在本机的 `~/.dsh/dsh-qa/`；DSH 对话由 DSH 自己保存。
 - 看板实时更新用于同一台机器上的多个窗口，不会同步给其他团队成员。
 - 质量任务可采集受支持的本地 Git diff 快照；dsh-qa 不监听远端仓库变化，也不会自动拉取代码。
 - 当前没有 WPS 或禅道连接器。模型、密钥和权限由 DSH 管理。
+- dsh-qa 已在 DeepSeek Harness `v0.2.3-alpha.2` 上测试通过（验证日期：2026-12-03）。
 - 已在 DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) 上手动验证 dsh-qa 插件集成（验证日期：2026-11-06）。
 - 已在 DeepSeek Harness v0.2.0-rc.2 官方 macOS 客户端验证插件加载、qa 测试模式和已有会话展示；同版本 qa Host Smoke 为 6 passed。该结果不代表 quality-control bundle 已完成独立宿主验证。
 
-## 开发与相关文档
+## 开发与验证
 
 ~~~bash
 npm ci
@@ -105,21 +117,26 @@ npm test
 
 `public/project-detail-model.js` 将需求与用例关联投影为覆盖状态、计数和验证点，不改动项目数据。
 
+## 文档
+
 - [完整安装与使用指南](./docs/quality-workbench/user-guide-zh-CN.md)
 - [质量工作台设计与路线文档](./docs/quality-workbench/README.md)
 - [质量交付流程图](./docs/diagram/quality-workflow/dsh-qa-quality-workflow.svg)
-- [配套 QA Skills](https://github.com/naodeng/awesome-qa-skills)
 - [版本记录](./CHANGELOG.md)
 
-欢迎提交 Issue 与 PR。发布前请阅读 [PolyForm Noncommercial License 1.0.0](./LICENSE)，本项目仅限非商业用途。
-
-## 许可证与常见问题
-
-**许可证**：[PolyForm Noncommercial 1.0.0](./LICENSE)，仅限非商业用途。
+## 常见问题
 
 - **侧边栏没有入口**：重启 DSH Web，让插件重新加载。
 - **模型不可用或鉴权失败**：在 DSH 设置中检查服务商、模型和凭据。
 - **看不到技能或命令**：从 DSH 侧边栏打开插件；独立运行模式不提供 DSH 会话能力。
 - **质量门禁为 BLOCK**：先查看交付报告中的失败检查、证据缺口或风险，再由负责人处理。
+
+## 贡献
+
+欢迎提交 Issue 与 PR。使用或贡献前，请先阅读下方的项目许可证。
+
+## 许可证
+
+[PolyForm Noncommercial License 1.0.0](./LICENSE)，仅限非商业用途。
 
 [English README](./README_EN.md) · [中文使用指南](./docs/quality-workbench/user-guide-zh-CN.md) · [English user guide](./docs/quality-workbench/user-guide-en.md)
