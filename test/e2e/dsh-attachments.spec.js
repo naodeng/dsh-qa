@@ -710,7 +710,7 @@ async function createEmbeddedFixture(page, options = {}) {
       fixture.createdSessionIds.forEach((sessionId) => items.push({ sessionId, cwd: fixture.workspacePath, blank: true, projections: { values: { agentPreset: 'qa' } } }));
       value = { items };
     }
-    else if (method === 'session/modelCatalog') {
+    else if (method === 'models/catalog') {
       fixture.modelCatalogReads += 1;
       if (fixture.modelCatalogReads === fixture.modelCatalogHoldRead) {
         await new Promise((resolve) => { fixture.releaseModelCatalog = resolve; });

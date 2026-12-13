@@ -184,7 +184,7 @@ test('sends model selection and cancellation through the current RPC client', as
             ok: true,
             value: body.method === 'session/selectModel'
               ? { selected: { provider: 'openai', model: 'gpt-test' } }
-              : body.method === 'session/modelCatalog'
+              : body.method === 'models/catalog'
                 ? { default: { provider: 'openai', model: 'gpt-test' }, groups: [{ id: 'openai', models: [{ id: 'gpt-test' }] }], routableProviders: ['openai'] }
               : { cancelled: true },
           },
@@ -194,7 +194,7 @@ test('sends model selection and cancellation through the current RPC client', as
   }, { rpcIdFactory: () => 'rpc_test' });
 
   await rpc('session/selectModel', { request: { sessionId: 'session_1', provider: 'openai', model: 'gpt-test' } });
-  assert.deepEqual(await rpc('session/modelCatalog', {}), {
+  assert.deepEqual(await rpc('models/catalog', {}), {
     current: { provider: 'openai', model: 'gpt-test' },
     groups: [{ id: 'openai', models: [{ id: 'gpt-test' }] }],
     routable: true,
@@ -203,13 +203,13 @@ test('sends model selection and cancellation through the current RPC client', as
 
   assert.deepEqual(requests.map(({ url, body }) => ({ url, method: body.method, args: body.payload.args })), [
     { url: '/api/session/selectModel', method: 'session/selectModel', args: { request: { sessionId: 'session_1', provider: 'openai', model: 'gpt-test' } } },
-    { url: '/api/session/modelCatalog', method: 'session/modelCatalog', args: {} },
+    { url: '/api/models/catalog', method: 'models/catalog', args: {} },
     { url: '/api/session/cancel', method: 'session/cancel', args: { request: { sessionId: 'session_1' } } },
   ]);
 });
 
 test('surfaces rejected model selection and cancellation responses', async () => {
-  for (const method of ['session/modelCatalog', 'session/selectModel', 'session/cancel']) {
+  for (const method of ['models/catalog', 'session/selectModel', 'session/cancel']) {
     const rpc = createDshRpc(async (url, options) => {
       const body = JSON.parse(options.body);
       return {

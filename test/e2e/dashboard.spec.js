@@ -5,7 +5,7 @@ const releaseFixture = {
   currentVersion: '0.5.3',
   latestVersion: '0.5.4',
   isOutdated: true,
-  dshVersion: 'dsh-v0.1.7-alpha.1',
+  dshVersion: 'dsh-v0.3.0-rc.1',
   repositoryUrl: 'https://github.com/naodeng/dsh-qa',
   websiteZhUrl: 'https://inaodeng.com/zh-cn/dsh-qa/',
   websiteEnUrl: 'https://inaodeng.com/en/dsh-qa/',
@@ -270,7 +270,7 @@ test.describe('首页', () => {
 
     await page.locator('#btn-settings').click();
     await expect(page.locator('#settings-modal')).toContainText('关于');
-    await expect(page.locator('#settings-modal')).toContainText('dsh-v0.2.0-rc.2');
+    await expect(page.locator('#settings-modal')).toContainText('dsh-v0.3.0-rc.1');
     await expect(page.locator('#settings-modal a[href="https://github.com/naodeng/dsh-qa"]')).toBeVisible();
     await expect(page.locator('#settings-modal a[href="https://inaodeng.com/zh-cn/dsh-qa/"]')).toHaveText('https://inaodeng.com/zh-cn/dsh-qa/');
 

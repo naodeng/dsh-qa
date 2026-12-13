@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { authenticateHostPage, parseHostLaunchUrl } from '../support/dsh-host-auth.js';
+import { authenticateHostPage, dismissHarnessOnboarding, parseHostLaunchUrl } from '../support/dsh-host-auth.js';
 
 const hostVersion = process.env.DSH_HOST_VERSION;
 const { launchUrl } = parseHostLaunchUrl(process.env.DSH_WEB_URL);
@@ -63,7 +63,7 @@ test.describe('DeepSeek Harness host compatibility', () => {
     expect(Array.isArray(snapshot.records)).toBe(true);
     expect(Number.isInteger(snapshot.cursor)).toBe(true);
 
-    const modelCatalog = await rpc(page, 'session/modelCatalog', {});
+    const modelCatalog = await rpc(page, 'models/catalog', {});
     expect(modelCatalog.default).toBeTruthy();
     const skills = await rpc(page, 'skills/list', { request: { sessionId } });
     expect(Array.isArray(skills.skills)).toBe(true);
@@ -105,13 +105,14 @@ test.describe('DeepSeek Harness host compatibility', () => {
 
     await bindEmbeddedProject(page, linked.title);
     await page.reload();
+    await dismissHarnessOnboarding(page);
     await expect(page.getByRole('button', { name: '质量工作台', exact: true })).toHaveCount(1);
     await bindEmbeddedProject(page, linked.title);
 
     page.off('request', observeRequest);
     page.off('websocket', observeWebSocket);
     expect(clientMethods).toEqual(expect.arrayContaining([
-      'agentPresets/list', 'session/list', 'session/modelCatalog', 'skills/list', 'commands/list',
+      'agentPresets/list', 'session/list', 'models/catalog', 'skills/list', 'commands/list',
     ]));
     expect(followSockets.length).toBeGreaterThanOrEqual(2);
   });
@@ -119,6 +120,7 @@ test.describe('DeepSeek Harness host compatibility', () => {
 
 async function openWorkbench(page) {
   await page.goto('/');
+  await dismissHarnessOnboarding(page);
   const entry = await qaEntry(page);
   await expect(entry).toBeVisible();
   await entry.click();

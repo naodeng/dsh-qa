@@ -107,7 +107,7 @@ export function createDshRpc(fetchImpl, {
       throw error;
     }
     const value = data.result.value;
-    if (endpoint === 'session/modelCatalog') {
+    if (endpoint === 'models/catalog') {
       return {
         current: value.default,
         groups: value.groups || [],
