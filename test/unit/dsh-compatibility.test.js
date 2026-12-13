@@ -31,12 +31,13 @@ test('DSH integration uses current slash RPC namespaces instead of retired API P
     'agentPreset.list', 'agentPreset.select', 'session.list', 'session.models',
     'session.create', 'session.rename', 'skill.list', 'session.history',
     'session.prompt', 'session.cancel', 'session.selectModel',
+    'session/modelCatalog',
   ]) {
     assert.equal(source.includes(retired), false, `retired DSH RPC method remains: ${retired}`);
   }
   for (const current of [
     'agentPresets/list', 'agentPresets/select', 'session/list', 'session/create',
-    'session/rename', 'session/modelCatalog', 'session/selectModel', 'session/prompt',
+    'session/rename', 'models/catalog', 'session/selectModel', 'session/prompt',
     'session/cancel', 'skills/list', 'commands/list', 'commands/execute', 'session/follow',
   ]) {
     assert.equal(source.includes(current), true, `current DSH RPC endpoint is missing: ${current}`);
@@ -243,6 +244,7 @@ test('host smoke supports the exact Harness releases in the compatibility matrix
   assert.match(hostConfig, /dsh-v0\.1\.7-rc\.1/);
   assert.match(hostConfig, /dsh-v0\.1\.7-rc\.2/);
   assert.match(hostConfig, /dsh-v0\.2\.0-rc\.2/);
+  assert.match(hostConfig, /dsh-v0\.3\.0-rc\.1/);
   assert.match(hostConfig, /supportedHostVersions/);
   assert.doesNotMatch(hostConfig, /dsh-v0\.1\.6-alpha\.1/);
 });

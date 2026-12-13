@@ -28,6 +28,7 @@
 | [2026-09-23-workbench-0.6-native-execution-action-desk-design.md](../superpowers/specs/2026-09-23-workbench-0.6-native-execution-action-desk-design.md) | 0.6 Native QA Execution & Action Desk 设计规格 |
 | [2026-09-15-getting-started.md](./2026-09-15-getting-started.md) | 从 0.4.1 开始实施和验证 |
 | [2026-09-15-harness-compatibility.md](./2026-09-15-harness-compatibility.md) | 0.5.0 Panel/Slot 兼容矩阵与证据记录（含 0.4.1 历史基线） |
+| [2026-12-13-harness-0.3.0-rc1-impact-assessment.md](./2026-12-13-harness-0.3.0-rc1-impact-assessment.md) | `dsh-v0.3.0-rc.1` 升级影响：模型目录 RPC 迁移与实宿主 Smoke 记录 |
 
 ### 分版实施计划
 

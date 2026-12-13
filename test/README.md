@@ -43,7 +43,7 @@ npm test
 
 ```sh
 DSH_WEB_URL='http://127.0.0.1:3080/?token=...' \
-DSH_HOST_VERSION='dsh-v0.2.0-rc.2' \
+DSH_HOST_VERSION='dsh-v0.3.0-rc.1' \
 npm run test:host-smoke
 ```
 

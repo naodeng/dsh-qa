@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authenticateHostPage, parseHostLaunchUrl } from '../support/dsh-host-auth.js';
+import { authenticateHostPage, dismissHarnessOnboarding, parseHostLaunchUrl } from '../support/dsh-host-auth.js';
 
 const hostVersion = process.env.DSH_HOST_VERSION;
 const { launchUrl } = parseHostLaunchUrl(process.env.DSH_WEB_URL);
@@ -27,6 +27,7 @@ test.describe('dsh-qa native Panel lifecycle', () => {
   });
 
   test('keeps one iframe when switching to another Panel and returning', async ({ page }) => {
+    await dismissHarnessOnboarding(page);
     const qaPanel = page.getByRole('button', QA_PANEL);
     await expect(qaPanel).toHaveCount(1);
     await qaPanel.click();
@@ -34,9 +35,16 @@ test.describe('dsh-qa native Panel lifecycle', () => {
     await expect(page.locator(WORKBENCH_IFRAME)).toBeVisible();
 
     const panelList = page.locator('nav').filter({ has: page.locator('button[aria-label="质量工作台"]') });
-    const otherPanels = panelList.locator('button[aria-label]').filter({ hasNotText: '质量工作台' });
-    test.skip(await otherPanels.count() === 0, 'Harness composition exposes no second global Panel');
-    await otherPanels.first().click();
+    // Global-panel rows are icon buttons, so the pin toggle beside a row has no
+    // text either; select by accessible name and skip pin actions and "More".
+    const otherLabel = await panelList.locator('button[aria-label]').evaluateAll(
+      (nodes) => nodes
+        .map((node) => node.getAttribute('aria-label'))
+        .find((label) => label && !label.includes('质量工作台')
+          && !/^(Unpin|Pin)\b/.test(label) && label !== 'More'),
+    );
+    test.skip(!otherLabel, 'Harness composition exposes no second global Panel');
+    await page.locator(`nav button[aria-label="${otherLabel}"]`).first().click();
     await expect(page.locator(WORKBENCH_IFRAME)).toHaveCount(0);
     await qaPanel.click();
     await expect(page.locator(WORKBENCH_IFRAME)).toHaveCount(1);
@@ -73,10 +81,12 @@ test.describe('dsh-qa native Panel lifecycle', () => {
     // A full host reload exercises fresh slot registration; disposer cleanup is
     // covered by the raw client runtime test because this page remains loaded.
     await page.reload();
+    await dismissHarnessOnboarding(page);
     await expect(page.getByRole('button', QA_PANEL)).toHaveCount(1);
     await page.getByRole('button', QA_PANEL).click();
     await expect(page.locator(WORKBENCH_IFRAME)).toHaveCount(1);
     await page.reload();
+    await dismissHarnessOnboarding(page);
     await expect(page.getByRole('button', QA_PANEL)).toHaveCount(1);
     await expect(page.locator(WORKBENCH_IFRAME)).toHaveCount(0);
 
