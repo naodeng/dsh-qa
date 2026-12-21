@@ -106,15 +106,15 @@ test('app info exposes the installed version, compatibility, links, and descendi
   assert.equal(payload.websiteEnUrl, 'https://inaodeng.com/en/dsh-qa/');
   assert.ok(Array.isArray(payload.releases));
   assert.ok(payload.releases.length >= 3);
-  const release = payload.releases.find((item) => item.version === '0.8.0');
-  assert.ok(release, 'release history should include the v0.8.0 changelog entry');
-  assert.match(release.date, /^2026-12-01$/);
-  assert.match(release.publishedAt, /^2026-12-01T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  const release = payload.releases.find((item) => item.version === '0.8.1');
+  assert.ok(release, 'release history should include the v0.8.1 changelog entry');
+  assert.match(release.date, /^2026-12-13$/);
+  assert.match(release.publishedAt, /^2026-12-13T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   assert.equal(typeof release.summaryZh, 'string');
   assert.equal(typeof release.summaryEn, 'string');
-  assert.match(release.summaryZh, /全面改版工作台/);
-  assert.match(release.summaryEn, /Redesign the workbench/i);
-  assert.match(release.detailUrl, /github\.com\/naodeng\/dsh-qa\/releases\/tag\/v0\.8\.0$/);
+  assert.match(release.summaryZh, /将 DSH 模型目录/);
+  assert.match(release.summaryEn, /Move DSH model-catalog/i);
+  assert.match(release.detailUrl, /github\.com\/naodeng\/dsh-qa\/releases\/tag\/v0\.8\.1$/);
   for (let index = 1; index < payload.releases.length; index += 1) {
     assert.ok(
       Date.parse(payload.releases[index - 1].publishedAt) >= Date.parse(payload.releases[index].publishedAt),

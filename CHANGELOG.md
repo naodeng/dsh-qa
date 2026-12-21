@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8.1 - 2026-12-13
+
+## 中文
+
+### 修复
+
+- 将 DSH 模型目录调用从已退役的 `session/modelCatalog` 迁移到 `models/catalog`，修复 Harness `dsh-v0.3.0-rc.1` 首页加载模型目录时的 404，并更新兼容版本标记。
+
+### 文档
+
+- 重组中英文 README，并记录 Harness 0.3.0-rc.1 的兼容性评估与真实宿主验证。
+
+### 验证
+
+- `npm test`：321 个单元/API 测试和 192 个 Chromium E2E 测试通过。
+- DSH `dsh-v0.3.0-rc.1` qa Host Smoke：6 项通过。
+- `npm pack --dry-run` 与 `git diff --check`：通过。
+
+## English
+
+### Fixes
+
+- Move DSH model-catalog requests from the retired `session/modelCatalog` route to `models/catalog`, fixing the Harness `dsh-v0.3.0-rc.1` home-page 404 and updating the compatibility marker.
+
+### Documentation
+
+- Reorganize the bilingual READMEs and record the Harness 0.3.0-rc.1 compatibility assessment and real-host verification.
+
+### Verification
+
+- `npm test`: 321 unit/API tests and 192 Chromium E2E tests passed.
+- DSH `dsh-v0.3.0-rc.1` qa Host Smoke: 6 tests passed.
+- `npm pack --dry-run` and `git diff --check` passed.
+
 ## 0.8.0 - 2026-12-01
 
 ## 中文
