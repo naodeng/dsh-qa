@@ -13,7 +13,7 @@ const treePaths = [
   'skills/en/testing-types/requirements-analysis/SKILL.md',
 ];
 
-function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, githubRateLimited = false, emptyTree = false } = {}) {
+function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, githubRateLimited = false, emptyTree = false, cardClass = 'card skill-card' } = {}) {
   const requests = [];
   const siteCards = {
     zh: [
@@ -53,7 +53,7 @@ function mockFetch({ websiteUnavailable = false, repositoryUnavailable = false, 
       if (websiteUnavailable) throw new Error('offline');
       const lang = new URL(String(url)).pathname.startsWith('/zh-cn/') ? 'zh' : 'en';
       const locale = lang === 'zh' ? 'zh-cn' : 'en';
-      const html = siteCards[lang].map(([name, category, title, intro]) => `<a class="card skill-card" data-slug="${name}" data-category="${category}" data-title="${title}" data-intro="${intro}" href="/${locale}/qaskills/${name}/"></a>`).join('');
+      const html = siteCards[lang].map(([name, category, title, intro]) => `<a class="${cardClass}" data-slug="${name}" data-category="${category}" data-title="${title}" data-intro="${intro}" href="/${locale}/qaskills/${name}/"></a>`).join('');
       return new Response(html, { status: 200 });
     }
     const filePath = new URL(String(url)).pathname.slice('/naodeng/awesome-qa-skills/main/'.length);
@@ -105,6 +105,21 @@ test('catalog merges website skills with skills installed only in DSH', async (t
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').title, 'Requirements Analysis');
   assert.equal(english.skills.find(({ name }) => name === 'requirements-analysis').description, 'Need help with requirements analysis in a real project context.');
   assert.equal(english.skills.find(({ name }) => name === 'daily-testing-workflow').categoryId, 'workflow');
+});
+
+test('catalog parses the website cards after the legacy skill-card class is removed', async (t) => {
+  const { agentsSkillsDir, dshSkillsDir } = tempSkillRoots(t);
+  const { fetchImpl } = mockFetch({ cardClass: 'card' });
+  const service = createSkillsService({ agentsSkillsDir, dshSkillsDir, fetchImpl });
+
+  const result = await service.list('zh');
+
+  assert.equal(result.catalogUnavailable, false);
+  assert.equal(result.websiteUnavailable, false);
+  assert.equal(result.repositoryUnavailable, false);
+  assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').title, '需求分析');
+  assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').description, '输入需求文档或用户故事，输出信息缺口、业务规则、风险和测试范围。');
+  assert.equal(result.skills.find(({ name }) => name === 'requirements-analysis').categoryId, 'type');
 });
 
 test('repository falls back when the GitHub tree has no usable skills', async (t) => {
