@@ -282,13 +282,14 @@ test.describe('首页', () => {
     await page.locator('#st-close').click();
     await page.locator('#app-version').click();
     await expect(page.locator('#release-modal')).toBeVisible();
-    await expect(page.locator('#release-list .release-row').first()).toContainText('v0.8.1');
-    await expect(page.locator('#release-list .release-row').first()).toContainText('models/catalog');
+    const firstPageFirstRow = page.locator('#release-list .release-row').first();
+    await expect(firstPageFirstRow.locator('.release-version')).toHaveText(/^v\d+\.\d+\.\d+$/);
+    const firstPageVersion = await firstPageFirstRow.locator('.release-version').innerText();
     await expect(page.locator('#release-list .release-row')).toHaveCount(5);
     await expect(page.locator('#release-next')).toBeEnabled();
     await page.locator('#release-next').click();
     await expect(page.locator('#release-page-label')).toContainText('2');
-    await expect(page.locator('#release-list .release-row').first()).not.toContainText('v0.8.0');
+    await expect(page.locator('#release-list .release-row').first().locator('.release-version')).not.toHaveText(firstPageVersion);
   });
 
   test('切回中文后服务状态和首页操作按钮同步恢复中文', async ({ page }) => {

@@ -50,7 +50,7 @@ function parseWebsiteCatalog(html, lang) {
 
   for (const [, tag] of html.matchAll(/<a\b([^>]*)>/g)) {
     const attributes = Object.fromEntries([...tag.matchAll(/([a-z][a-z\d-]*)="([^"]*)"/gi)].map(([, name, value]) => [name, decodeHtml(value)]));
-    if (!attributes.class?.split(/\s+/).includes('skill-card') || !/^[a-z0-9][a-z0-9-]*$/.test(attributes['data-slug'] || '')) continue;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(attributes['data-slug'] || '')) continue;
     if (!CATEGORY_IDS.has(attributes['data-category']) || !attributes['data-title']) continue;
     const name = attributes['data-slug'];
     skills.push({
