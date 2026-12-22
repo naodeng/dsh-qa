@@ -2,7 +2,7 @@
 
 面向用户的逐步操作说明请参阅[中文版使用指南](./user-guide-zh-CN.md)或[English user guide](./user-guide-en.md)。
 
-当前路线以 [版本语义与路线边界](./2026-09-15-version-map.md) 为准。当前发布基线是 `v0.8.1`；本版修复了 DSH Harness `0.3.0-rc.1` 的模型目录 RPC 兼容问题。外部 provider 的真实执行仍需按具体 provider 单独验收。
+当前路线以 [版本语义与路线边界](./2026-09-15-version-map.md) 为准。当前发布基线是 `v0.8.2`；本版修复了 QA Skills 官网卡片结构调整后的目录解析问题。外部 provider 的真实执行仍需按具体 provider 单独验收。
 
 ## 已发布质量基线
 

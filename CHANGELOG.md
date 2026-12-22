@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.2 - 2026-12-22
+
+## 中文
+
+### 修复
+
+- 修复 QA Skills 官网卡片类名调整后目录解析为空、页面提示官网目录不可用的问题，官网技能目录恢复展示。
+
+### 验证
+
+- `npm test`：322 个单元/API 测试和 192 个 Chromium E2E 测试通过。
+- 版本历史测试不再假设固定版本位于首行，避免发布新版本后断言失效。
+- `npm pack --dry-run` 与 `git diff --check`：通过。
+
+## English
+
+### Fixes
+
+- Fix the empty QA Skills website catalog after the website changed its card class, restoring the website skills directory.
+
+### Verification
+
+- `npm test`: 322 unit/API tests and 192 Chromium E2E tests passed.
+- Release-history tests no longer assume a fixed version occupies the first row, so new releases do not invalidate them.
+- `npm pack --dry-run` and `git diff --check` passed.
+
 ## 0.8.1 - 2026-12-13
 
 ## 中文
