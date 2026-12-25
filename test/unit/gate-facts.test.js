@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { makeProject, makeQualityTaskPair, makeTestCase, makeTestRun, makeEvidenceBundle } from '../helpers/quality-fixtures.js';
 import { buildGateFacts } from '../../server/quality/gate-facts.js';
 import { createTestPlan, createTestPlanVersion } from '../../server/quality/test-plan.js';
+import { createRegressionSet } from '../../server/quality/regression.js';
 import { evaluateGate } from '../../server/quality/gate.js';
 import { testcaseDefinitionDigest, updateTestCaseDefinition } from '../../server/quality/testcase.js';
 
@@ -194,4 +195,23 @@ test('a legacy run is stale when the definition changed during the run lifecycle
   const result = evaluateGate(buildGateFacts(fixture.project, fixture.taskA), RULES);
   assert.equal(result.verdict, 'BLOCK');
   assert.ok(result.checks.find((check) => check.key === 'stale-evidence').staleFields.includes('definitionDigest'));
+});
+
+test('coverage uses the reviewed plan scope, not the regression-run subset', () => {
+  const project = makeProject({ id: 'prj_gate_coverage', workspacePath: '' });
+  const task = { id: 'task_coverage', projectId: project.id, version: 1, sources: [], risks: [] };
+  const covered = makeTestCase({ id: 'tc_covered' });
+  const other = makeTestCase({ id: 'tc_other' });
+  project.qualityTasks.push(task);
+  project.testcases.push(covered, other);
+  project.requirements.push({ id: 'req_covered', links: [{ testcaseId: covered.id }] });
+  const plan = createTestPlan(project, task.id, [covered.id, other.id]);
+  const set = createRegressionSet(project, { name: '排除覆盖用例', testCaseIds: [other.id] });
+  set.qualityTaskId = task.id;
+
+  const facts = buildGateFacts(project, task);
+  assert.equal(facts.provenance.planId, plan.id);
+  assert.deepEqual(facts.coverage.requirementIds, ['req_covered']);
+  assert.deepEqual(facts.coverage.coveredRequirementRefs, ['req_covered']);
+  assert.deepEqual(facts.coverage.uncoveredRequirementRefs, []);
 });

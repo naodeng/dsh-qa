@@ -81,7 +81,8 @@ export function buildGateFacts(project, task, options = {}) {
   });
   const references = regressionReferences(regressionSet);
   const requirementIds = (project.requirements || []).map((item) => item.id).sort();
-  const selectedForCoverage = new Set(currentScope.testcaseIds);
+  // Coverage follows the reviewed plan, not the regression-run subset: exclusions narrow execution, not the plan's coverage intent.
+  const selectedForCoverage = new Set(plan?.testcaseIds || []);
   const coveredRequirementRefs = (project.requirements || [])
     .filter((requirement) => (requirement.links || []).some((link) => selectedForCoverage.has(link.testcaseId)))
     .map((requirement) => requirement.id)
