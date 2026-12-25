@@ -7,7 +7,7 @@
 ## 当前迭代
 
 - [统一 Backlog](./backlog.md) 维护需求来源、优先级、62 个任务的依赖、状态与验证要求。
-- [M0–M5 Roadmap](./2026-09-15-version-map.md#roadmap) 维护迭代完成条件及发布边界。M0、M1、M2 已关闭；下一阶段继续按 Backlog 依赖推进 M3 的回归、门禁与交付任务。
+- [M0–M5 Roadmap](./2026-09-15-version-map.md#roadmap) 维护迭代完成条件及发布边界。M0、M1、M2 已关闭；M3 的 TASK-016、TASK-017、TASK-018、TASK-021 已完成，继续推进真实业务回归与跨入口契约。
 
 ## 当前实现契约与历史核销
 

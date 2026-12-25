@@ -62,6 +62,7 @@ const skillsService = {
 const { startQaBench, closeQaBench } = await import('../../server/index.js');
 const store = await import('../../server/store.js');
 const { ActionQueueSourceError } = await import('../../server/action-queue.js');
+const { buildGateFacts } = await import('../../server/quality/gate-facts.js');
 let actionQueueUnavailable = false;
 const events = [];
 const hostAdapters = new Map([['browser-use:navigate', {
@@ -293,6 +294,101 @@ test('project API transitions stages and manages scheduled items', async () => {
   assert.equal((await removed.json()).removedId, item.id);
 });
 
+test('project closure separates unverified archive from task-backed release and recovers after a rerun', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '项目结项 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const transition = (body) => fetch(`${base}/api/projects/${projectId}/transition`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  const noRun = await transition({ to: 'closed' });
+  assert.equal(noRun.status, 409);
+  const noRunBody = await noRun.json();
+  assert.equal(noRunBody.code, 'QUALITY_PROJECT_CLOSURE_BLOCKED');
+  assert.match(noRunBody.error, /质量门禁阻断/);
+
+  const archived = await transition({ to: 'closed', mode: 'archive', reason: '项目迁移，无需质量放行' });
+  assert.equal(archived.status, 200);
+  const archivedProject = (await archived.json()).project;
+  assert.equal(archivedProject.status, 'closed');
+  assert.equal(archivedProject.closureMode, 'archive');
+  assert.equal(archivedProject.closureOutcome, 'archive-unverified');
+  assert.equal(archivedProject.closureVerified, false);
+  let detail = await (await fetch(`${base}/api/projects/${projectId}`)).json();
+  assert.equal(detail.project.closure.mode, 'archive');
+  assert.equal(detail.project.closure.verified, false);
+  assert.equal(detail.project.closure.reason, '项目迁移，无需质量放行');
+  assert.deepEqual(detail.project.closure.blockers, []);
+  assert.ok(detail.project.closure.qualityBlockers.length > 0);
+  const archiveCard = (await (await fetch(`${base}/api/board`)).json()).projects.find((item) => item.id === projectId);
+  assert.equal(archiveCard.closureMode, 'archive');
+  assert.equal(archiveCard.closureVerified, false);
+
+  const reopened = await transition({ to: 'design' });
+  assert.equal(reopened.status, 200);
+  detail = await (await fetch(`${base}/api/projects/${projectId}`)).json();
+  assert.equal(detail.project.closure, undefined);
+  assert.equal(detail.project.closureHistory.length, 1);
+  assert.equal(detail.project.closureHistory[0].mode, 'archive');
+
+  const task = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '结项任务' }),
+  })).json()).task;
+  const project = store.getProject(projectId);
+  project.testcases.push({ id: 'tc_closure_api', title: '结项用例', definitionRevision: 1, target: 'test/fixtures/runner/pass.fixture.mjs' });
+  project.testPlans.push({ id: 'plan_closure_api', qualityTaskId: task.id, version: 1, status: 'reviewed', testcaseIds: ['tc_closure_api'] });
+  project.executionProfiles.push({ id: 'profile_closure_api', version: 1, currentVersion: 1, versions: [{ version: 1 }] });
+  project.testruns.push({ id: 'run_closure_failed', projectId, revision: 1, status: 'failed', mode: 'local', executor: 'node-test', resultTrust: 'controlled-local', provenance: {} });
+
+  const unresolved = await transition({ to: 'closed' });
+  assert.equal(unresolved.status, 409);
+  assert.equal((await unresolved.json()).code, 'QUALITY_PROJECT_CLOSURE_BLOCKED');
+
+  const staging = path.join(dataDir, 'artifacts', projectId, 'run_closure_pass.staging');
+  fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, 'process.log'), 'passed');
+  const passingRun = {
+    id: 'run_closure_pass',
+    projectId,
+    revision: 1,
+    status: 'passed',
+    mode: 'local',
+    executor: 'node-test',
+    resultTrust: 'controlled-local',
+    provenance: {},
+    artifactDir: staging,
+  };
+  project.testruns.push(passingRun);
+  const facts = buildGateFacts(project, project.qualityTasks.find((item) => item.id === task.id));
+  passingRun.provenance = structuredClone(facts.provenance);
+  const finalized = await fetch(`${base}/api/projects/${projectId}/test-runs/${passingRun.id}/evidence/finalize`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRunRevision: 1 }),
+  });
+  assert.equal(finalized.status, 201);
+
+  const released = await transition({ to: 'closed' });
+  assert.equal(released.status, 200);
+  const releasedProject = (await released.json()).project;
+  assert.equal(releasedProject.closureMode, 'release');
+  assert.equal(releasedProject.closureOutcome, 'release-verified');
+  assert.equal(releasedProject.closureVerified, true);
+  detail = await (await fetch(`${base}/api/projects/${projectId}`)).json();
+  assert.equal(detail.project.closure.mode, 'release');
+  assert.equal(detail.project.closure.verified, true);
+  assert.equal(detail.project.closure.rulesetVersion, 'gate-rules-v2');
+  assert.deepEqual(detail.project.closure.qualityTaskIds, [task.id]);
+  assert.equal(detail.project.closure.taskResults[0].verdict, 'PASS');
+
+  const legacy = store.createProject({ title: '历史关闭项目', createWorkspace: false });
+  legacy.status = 'closed';
+  const legacyCard = (await (await fetch(`${base}/api/board`)).json()).projects.find((item) => item.id === legacy.id);
+  assert.equal(legacyCard.closureMode, null);
+  assert.equal(legacyCard.closureOutcome, 'legacy-unverified');
+  assert.equal(legacyCard.closureVerified, false);
+});
+
 test('project API validates schedule payloads and missing resources', async () => {
   const created = await (await fetch(`${base}/api/projects`, {
     method: 'POST',
@@ -403,12 +499,31 @@ test('computed gate API persists evaluations, protects revisions, and projects r
   const gate = (await evaluated.json()).gate;
   assert.equal(gate.kind, 'computed');
   assert.equal(gate.verdict, 'PASS');
+  assert.equal(gate.rulesetVersion, 'gate-rules-v2');
+  assert.ok(gate.factBasis && Array.isArray(gate.factBasis.coverage.uncoveredRequirementRefs));
   const detail = await fetch(`${base}/api/projects/${projectId}/gates/${gate.id}`);
   assert.equal(detail.status, 200);
+  const legacyEvaluated = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gates/evaluate`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rulesetVersion: 'gate-rules-v1' }),
+  });
+  assert.equal(legacyEvaluated.status, 201);
+  const legacyGate = (await legacyEvaluated.json()).gate;
+  assert.equal(legacyGate.rulesetVersion, 'gate-rules-v1');
+  assert.equal(legacyGate.checks.length, 5);
+  assert.equal(store.getProject(projectId).gates.find((item) => item.id === gate.id).rulesetVersion, 'gate-rules-v2');
+  assert.equal(store.getProject(projectId).gates.find((item) => item.id === gate.id).checks.length, 7);
+  const unknownRules = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gates/evaluate`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rulesetVersion: 'gate-rules-v99' }),
+  });
+  assert.equal(unknownRules.status, 400);
+  assert.equal((await unknownRules.json()).code, 'QUALITY_GATE_RULE_UNKNOWN');
   const rejected = await fetch(`${base}/api/projects/${projectId}/gates/${gate.id}/exceptions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: 0, actorLabel: 'QA', reason: '范围外', expiresAt: '2026-08-26T00:00:00.000Z', checkKey: 'medium-coverage' }) });
   assert.equal(rejected.status, 409);
   assert.equal((await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/reports`)).status, 200);
-  assert.equal((await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gate-trends`)).status, 200);
+  const trendResponse = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gate-trends`);
+  assert.equal(trendResponse.status, 200);
+  const versions = (await trendResponse.json()).trend.series.map((item) => item.rulesetVersion).sort();
+  assert.deepEqual(versions, ['gate-rules-v1', 'gate-rules-v2']);
 });
 
 test('computed gate blocks a tampered evidence bundle and records its failed integrity state', async () => {
@@ -1062,7 +1177,8 @@ test('calculated regression APIs persist and recalculate explainable sets', asyn
   assert.equal(calculated.status, 201);
   const set = (await calculated.json()).regressionSet;
   assert.equal(set.status, 'calculated');
-  assert.deepEqual(set.cases, [{ testCaseId: 'tc_calculated', included: true }]);
+  assert.deepEqual(set.cases, [{ testCaseId: 'tc_calculated', included: true, reasons: ['fallback:insufficient-basis'] }]);
+  assert.equal(set.selection.mode, 'full-fallback');
   assert.deepEqual(set.reasonRefs, ['change:sha256:api-change']);
 
   const recalculated = await fetch(`${base}/api/projects/${projectId}/regression-sets/${set.id}/recalculate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: 1, inputDigest: 'sha256:api-change-2' }) });

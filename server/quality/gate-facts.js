@@ -2,6 +2,7 @@ import { currentWorkspaceCommit } from './workspace.js';
 import { normalizeProvenance } from './provenance.js';
 import { getCurrentTestPlan } from './test-plan.js';
 import { testcaseDefinitionDigest } from './testcase.js';
+import { currentRegressionSet, regressionExecutionScope } from './regression.js';
 
 export function runQualityTaskId(project, run) {
   const explicit = run?.provenance?.qualityTaskId ?? run?.qualityTaskId;
@@ -37,11 +38,12 @@ export function buildGateFacts(project, task, options = {}) {
   const plan = getCurrentTestPlan(project, task.id);
   const profileId = latestRun?.provenance?.profileId ?? null;
   const profile = profileId ? (project.executionProfiles || []).find((item) => item.id === profileId) : null;
-  const regressionSet = (project.regressionSets || []).filter((item) => item.qualityTaskId === task.id).at(-1) || null;
+  const regressionSet = currentRegressionSet(project, task.id);
   const hostExecutionId = latestRun?.provenance?.hostExecutionId ?? null;
   const hostExecution = hostExecutionId ? (project.hostExecutions || []).find((item) => item.id === hostExecutionId) : null;
   const commit = task.commit ?? options.commit ?? currentWorkspaceCommit(project);
-  const currentTestcases = (plan?.testcaseIds || [])
+  const currentScope = plan ? regressionExecutionScope(project, plan) : { testcaseIds: [], regressionSet: null };
+  const currentTestcases = currentScope.testcaseIds
     .map((id) => (project.testcases || []).find((testcase) => testcase.id === id))
     .filter(Boolean);
   const currentDefinitionDigest = testcaseDefinitionDigest(currentTestcases);
@@ -72,10 +74,30 @@ export function buildGateFacts(project, task, options = {}) {
     sourceDigests: (task.sources || []).map((source) => source.digest).sort(),
     commit: commit ?? null,
     definitionDigest,
+    ...(regressionSet ? { regressionSetId: regressionSet.id } : {}),
     regressionSetVersion: regressionSet?.version ?? null,
     hostExecutionId,
     hostResultDigest: latestRun?.provenance?.hostResultDigest ?? null,
   });
   const references = regressionReferences(regressionSet);
-  return { latestRun, evidence, risks: task.risks || [], provenance, ...references };
+  const requirementIds = (project.requirements || []).map((item) => item.id).sort();
+  const selectedForCoverage = new Set(currentScope.testcaseIds);
+  const coveredRequirementRefs = (project.requirements || [])
+    .filter((requirement) => (requirement.links || []).some((link) => selectedForCoverage.has(link.testcaseId)))
+    .map((requirement) => requirement.id)
+    .sort();
+  const covered = new Set(coveredRequirementRefs);
+  return {
+    latestRun,
+    evidence,
+    risks: task.risks || [],
+    defects: project.defects || [],
+    coverage: {
+      requirementIds,
+      coveredRequirementRefs,
+      uncoveredRequirementRefs: requirementIds.filter((id) => !covered.has(id)),
+    },
+    provenance,
+    ...references,
+  };
 }

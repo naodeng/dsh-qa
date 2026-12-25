@@ -10,6 +10,7 @@ export const PROVENANCE_FIELDS = Object.freeze([
   'sourceDigests',
   'commit',
   'definitionDigest',
+  'regressionSetId',
   'regressionSetVersion',
   'hostExecutionId',
   'hostResultDigest',

@@ -100,6 +100,63 @@ test('evaluates deterministic computed gates from provenance, evidence, risk, an
   assert.equal(failedIntegrity.checks.find((check) => check.key === 'verified-evidence').status, 'failed');
 });
 
+test('rule v2 records coverage and open-defect facts without rewriting v1 results', () => {
+  const provenance = {
+    projectId: 'project_rules',
+    qualityTaskId: 'task_rules',
+    planId: 'plan_rules',
+    testPlanVersion: 1,
+    profileId: 'profile_rules',
+    profileVersion: 1,
+    sourceDigests: [],
+    commit: 'rules-commit',
+    regressionSetVersion: null,
+  };
+  const run = makeTestRun({ id: 'run_rules', projectId: provenance.projectId, status: 'passed', resultTrust: 'controlled-local', provenance });
+  const evidence = makeEvidenceBundle({ id: 'evidence_rules', testRunId: run.id, state: 'ready', integrity: 'verified', provenance });
+  const facts = {
+    provenance,
+    latestRun: run,
+    evidence: [evidence],
+    risks: [],
+    defects: [
+      { id: 'defect-major', status: 'open', severity: 'major' },
+      { id: 'defect-minor', status: 'open', severity: 'minor' },
+      { id: 'defect-closed', status: 'closed', severity: 'critical' },
+    ],
+    coverage: {
+      requirementIds: ['req-1', 'req-2'],
+      coveredRequirementRefs: ['req-1'],
+      uncoveredRequirementRefs: ['req-2'],
+    },
+    requirementRefs: ['req-1'],
+    defectRefs: ['defect-major'],
+  };
+  const v1 = evaluateGate(facts, { version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
+  assert.equal(v1.rulesetVersion, 'gate-rules-v1');
+  assert.equal(v1.verdict, 'PASS');
+  assert.equal(v1.checks.some((item) => item.key === 'open-defects'), false);
+  assert.equal(v1.checks.some((item) => item.key === 'requirement-coverage'), false);
+  const v2 = evaluateGate(facts, { version: 'gate-rules-v2', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
+  assert.equal(v2.rulesetVersion, 'gate-rules-v2');
+  assert.equal(v2.verdict, 'BLOCK');
+  const defects = v2.checks.find((item) => item.key === 'open-defects');
+  assert.equal(defects.status, 'failed');
+  assert.equal(defects.severity, 'block');
+  assert.deepEqual(defects.defectRefs, ['defect-major', 'defect-minor']);
+  const coverage = v2.checks.find((item) => item.key === 'requirement-coverage');
+  assert.equal(coverage.status, 'failed');
+  assert.equal(coverage.severity, 'warn');
+  assert.equal(coverage.waivable, true);
+  assert.deepEqual(coverage.requirementRefs, ['req-2']);
+  assert.deepEqual(v2.factBasis.criticalTest, { runRefs: ['run_rules'], status: 'passed', resultTrust: 'controlled-local' });
+  assert.deepEqual(v2.factBasis.defects, { openRefs: ['defect-major', 'defect-minor'], severeRefs: ['defect-major'] });
+  assert.deepEqual(v2.factBasis.coverage.uncoveredRequirementRefs, ['req-2']);
+  assert.deepEqual(v2.references.defects, ['defect-major', 'defect-minor']);
+  assert.deepEqual(v2.references.requirements, ['req-1', 'req-2']);
+  assert.notEqual(v2.inputDigest, v1.inputDigest);
+});
+
 test('gate exceptions only waive eligible warnings and never change the verdict to pass', () => {
   const result = { verdict: 'WARN', checks: [{ key: 'medium-coverage', status: 'failed', severity: 'warn', waivable: true, explanation: '范围覆盖不足' }] };
   const now = new Date('2026-08-25T00:00:00.000Z');

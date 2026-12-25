@@ -6,6 +6,7 @@ export function buildGateTrend(project, qualityTaskId, at = new Date()) {
     return {
       id: gate.id,
       verdict: gate.verdict,
+      rulesetVersion: gate.rulesetVersion || 'gate-rules-v1',
       ...(gate.originalVerdict ? { originalVerdict: gate.originalVerdict } : {}),
       calculatedAt: gate.calculatedAt,
       checks: structuredClone(gate.checks || []),

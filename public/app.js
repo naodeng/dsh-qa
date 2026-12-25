@@ -399,6 +399,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (!column) return status || '';
     return currentLang() === 'en' ? column.titleEn || column.title : column.title;
   }
+  function projectClosureLabel(project) {
+    if (project?.status !== 'closed') return '';
+    if (project.closure?.mode === 'archive') return localizedText('已归档（未验证）', 'Archived (unverified)');
+    if (project.closure?.mode === 'release' && project.closure.verified) return localizedText('已发布（质量放行）', 'Released (quality verified)');
+    return localizedText('历史关闭（未验证）', 'Legacy closed (unverified)');
+  }
   function qualityTaskStageLabel(stage) {
     const value = stage || 'intake';
     return enumLabel(TASK_STAGE_CN, TASK_STAGE_EN, value, value);
@@ -1223,6 +1229,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     const milestoneTone = counts.milestoneOverdue ? ' danger' : counts.milestoneSoon ? ' warn' : '';
     return `<div class="card-top"><div class="card-title">${esc(card.title)}</div>${card.aiActive ? '<span class="ai-chip">AI</span>' : ''}</div>
       <div class="card-meta">${esc(card.projectKey || t('case.table.project'))} · ${esc(kindLabel)}</div>
+      ${card.status === 'closed' ? `<div class="card-flags"><span class="badge ${card.closureVerified ? 'verified' : 'warn'}">${esc(card.closureMode === 'archive' ? (en ? 'Archived · unverified' : '已归档 · 未验证') : card.closureVerified ? (en ? 'Quality release' : '质量放行 · 已验证') : (en ? 'Legacy close · unverified' : '历史关闭 · 未验证'))}</span></div>` : ''}
       <div class="card-stats"><span>${en ? 'Req' : '需求'} ${counts.requirements}</span><span>${en ? 'Cases' : '用例'} ${counts.testcases}</span><span class="${milestoneTone.trim()}">${en ? 'Milestones' : '里程碑'} ${counts.milestones}</span><span class="${counts.defectsOpen ? 'danger' : ''}">${en ? 'Defects' : '缺陷'} ${counts.defects}</span></div>
       ${counts.pendingGates ? `<div class="card-flags"><span class="badge gate">${en ? 'Gates' : '待审批'} ${counts.pendingGates}</span></div>` : ''}${mats ? `<div class="card-mats">${mats}</div>` : ''}<div class="card-foot">${fmtTime(card.lastActivityAt)}<button class="card-detail-link" type="button" data-card-preview>${en ? 'Quick preview' : '快速预览'}</button></div>`;
   }
@@ -2212,7 +2219,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       if (!isCurrentRequest()) return;
       state.drawerProject = p;
       $('#drawer-title').textContent = p.title;
-      const stageTitle = projectStageLabel(p.status);
+      const stageTitle = projectClosureLabel(p) || projectStageLabel(p.status);
       $('#drawer-meta').innerHTML = `<span>${esc(p.projectKey || localizedText('未编号', 'Unnumbered'))}</span><span class="status-pill">${esc(stageTitle)}</span>${p.product ? `<span>${esc(p.product)}</span>` : ''}`;
       const stageIndex = Math.max(0, state.columns.findIndex((column) => column.id === p.status));
       const stagePercent = state.columns.length > 1 ? Math.round(stageIndex / (state.columns.length - 1) * 100) : 0;
@@ -2336,7 +2343,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       $('#btn-project-detail-folder').disabled = false;
       $('#btn-project-detail-edit').disabled = false;
       $('#btn-project-detail-delete').disabled = false;
-      const stageTitle = projectStageLabel(p.status);
+      const stageTitle = projectClosureLabel(p) || projectStageLabel(p.status);
       $('#project-detail-status').textContent = stageTitle;
       $('#project-nav-key').textContent = [p.projectKey || t('detail.projectKeyUnknown'), stageTitle].filter(Boolean).join(' · ');
       $('#project-detail-meta').innerHTML = [
@@ -3015,7 +3022,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     }).join('');
     const unresolved = (preview.unresolvedTestcaseIds || []).length;
     box.hidden = false;
-    box.innerHTML = `<div class="plan-actions"><b>${localizedText('运行预览', 'Run preview')} · v${esc(activePlan.version || 1)}</b><span class="badge ${preview.runnable ? 'verified' : 'warn'}">${preview.runnable ? localizedText('可运行', 'Runnable') : localizedText('存在缺口', 'Blocked')}</span></div><p class="field-note">${localizedText('定义摘要', 'Definition digest')} <code>${esc(String(preview.definitionDigest || '').slice(0, 12))}</code>${preview.profileVersion ? ` · ${localizedText('配置版本', 'Profile')} v${esc(preview.profileVersion)}` : ''}${unresolved ? ` · ${unresolved} ${localizedText('个缺口', 'gaps')}` : ''}</p><ul>${rows || `<li>${localizedText('计划没有逐用例目标记录。', 'No per-case targets were recorded for this plan.')}</li>`}</ul>${preview.runnable ? `<div class="plan-actions"><button class="btn primary sm" type="button" data-plan-run-start data-plan-run-token="${esc(preview.previewToken)}">${localizedText('开始本地运行', 'Start local run')}</button></div>` : `<p class="li-sub">${localizedText('补齐缺失目标并重新生成预览后才能开始运行。', 'Fix missing targets and preview again before starting a run.')}</p>`}`;
+    const regression = preview.regressionSet;
+    const regressionInfo = regression
+      ? `<p class="field-note">${localizedText('回归集', 'Regression set')} <code>${esc(regression.id)}</code> · v${esc(regression.version)} · ${localizedText('实际用例', 'Actual cases')} ${esc((preview.testcaseIds || []).length)}${(regression.excludedTestcaseIds || []).length ? ` · ${localizedText('已排除', 'Excluded')} ${esc(regression.excludedTestcaseIds.length)}` : ''}${(regression.outOfPlanTestcaseIds || []).length ? ` · ${localizedText('不在当前计划', 'Outside current plan')} ${esc(regression.outOfPlanTestcaseIds.length)}` : ''}</p>`
+      : '';
+    box.innerHTML = `<div class="plan-actions"><b>${localizedText('运行预览', 'Run preview')} · v${esc(activePlan.version || 1)}</b><span class="badge ${preview.runnable ? 'verified' : 'warn'}">${preview.runnable ? localizedText('可运行', 'Runnable') : localizedText('存在缺口', 'Blocked')}</span></div><p class="field-note">${localizedText('定义摘要', 'Definition digest')} <code>${esc(String(preview.definitionDigest || '').slice(0, 12))}</code>${preview.profileVersion ? ` · ${localizedText('配置版本', 'Profile')} v${esc(preview.profileVersion)}` : ''}${unresolved ? ` · ${unresolved} ${localizedText('个缺口', 'gaps')}` : ''}</p>${regressionInfo}<ul>${rows || `<li>${preview.scopeEmpty ? localizedText('回归集当前没有可执行用例。', 'The regression set has no executable cases.') : localizedText('计划没有逐用例目标记录。', 'No per-case targets were recorded for this plan.')}</li>`}</ul>${preview.runnable ? `<div class="plan-actions"><button class="btn primary sm" type="button" data-plan-run-start data-plan-run-token="${esc(preview.previewToken)}">${localizedText('开始本地运行', 'Start local run')}</button></div>` : `<p class="li-sub">${localizedText('补齐缺失目标并重新生成预览后才能开始运行。', 'Fix missing targets and preview again before starting a run.')}</p>`}`;
     bindPlanRunPreview(section, project, activePlan);
   }
   function openTestCaseEditor(project, testcase) {
@@ -3436,7 +3447,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <section class="detail-card"><div class="detail-card-head"><div><h3>${localizedText('项目成员', 'Team members')}</h3></div><span class="card-counter">${p.members.length} ${localizedText('人', 'members')}</span></div><div class="party-list">${memberRows}</div></section>
         <section class="detail-card workspace-card"><div class="detail-card-head"><div><h3>${localizedText('本地项目文件', 'Project workspace')}</h3></div></div><div class="folder-visual"><span aria-hidden="true">▰</span><div><b data-user-content>${p.workspacePath ? esc(p.workspacePath.split('/').pop()) : localizedText('尚未创建项目目录', 'No workspace created')}</b><p data-user-content>${p.workspacePath ? esc(p.workspacePath) : localizedText('自动生成需求、计划、用例、数据、执行、缺陷、报告和归档目录。', 'Creates folders for requirements, plans, cases, data, execution, defects, reports, and archives.')}</p></div></div><button class="btn sm wide" id="ov-workspace" type="button">${p.workspacePath ? localizedText('在 Finder 中打开', 'Open in Finder') : localizedText('创建标准项目目录', 'Create standard workspace')} <span>→</span></button></section>
         <section class="detail-card timeline-card span-2"><div class="detail-card-head"><div><h3>${localizedText('阶段时间线', 'Stage history')}</h3></div></div><div class="case-timeline">${historyRows}</div></section>
-      </div><div class="detail-action-bar"><button class="btn sm" id="ov-new-chat" type="button">${localizedText('新建 DSH 对话', 'New DSH chat')}</button><button class="btn sm danger" id="ov-delete" type="button">${localizedText('删除项目记录', 'Delete project record')}</button><span></span><button class="btn primary" id="ov-save" type="button">${localizedText('保存项目信息', 'Save project info')}</button></div>`;
+      </div><div class="detail-action-bar"><button class="btn sm" id="ov-new-chat" type="button">${localizedText('新建 DSH 对话', 'New DSH chat')}</button>${p.status !== 'closed' ? `<button class="btn sm" id="ov-archive" type="button">${localizedText('归档项目', 'Archive project')}</button>` : ''}<button class="btn sm danger" id="ov-delete" type="button">${localizedText('删除项目记录', 'Delete project record')}</button><span></span><button class="btn primary" id="ov-save" type="button">${localizedText('保存项目信息', 'Save project info')}</button></div>`;
     body.innerHTML = `<div class="overview-metrics">
         <button type="button" class="overview-metric" data-overview-metric="requirements" data-overview-target="traceability" data-overview-traceability-filter="no-linked-cases"><span>${localizedText('需求覆盖', 'Requirement coverage')}</span><b>${coveredRequirements}<small> / ${requirements.length}</small></b><em>${requirementGapNote}</em></button>
         <button type="button" class="overview-metric" data-overview-metric="testcases" data-overview-target="traceability" data-overview-scroll-target="#requirement-matrix"><span>${localizedText('测试用例', 'Test cases')}</span><b>${testcases.length}</b><em>${esc(testcases.length === 0 ? localizedText('尚未登记测试用例', 'No test cases yet') : unlinkedTestcaseCount ? testcaseGapNote : localizedText('全部用例均已关联需求', 'All cases linked to requirements'))}</em></button>
@@ -3486,6 +3497,18 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     $('#ov-policy', body).addEventListener('click', () => openAssistantPolicy(p));
     $('#ov-workspace', body).addEventListener('click', () => openWorkspace(p.id));
     $('#ov-new-chat', body).addEventListener('click', async () => { if (!await confirmAction(localizedText('将为当前项目新建一个独立的 DSH 测试模式对话。原对话不会删除，仍可在 DSH 历史中查看。要继续吗？', 'Create a separate DSH test-mode chat for this project? The existing chat will remain available in DSH history.'), { title: localizedText('新建 DSH 对话', 'New DSH chat'), confirmLabel: localizedText('新建对话', 'Create chat') })) return; try { await createFreshDshSession(p); closeDrawer(); await openProject(p.id); toast(localizedText('已新建并绑定 DSH 测试模式对话', 'Created and linked a new DSH test-mode chat'), 'ok'); } catch (error) { toast(error.message, 'err'); } });
+    $('#ov-archive', body)?.addEventListener('click', async () => {
+      if (!await confirmAction(localizedText('归档只表示项目停止推进，不会标记为质量已验证放行。继续归档这个项目吗？', 'Archiving stops work on the project but does not mark it as quality-verified release. Continue archiving?'), { title: localizedText('归档项目', 'Archive project'), confirmLabel: localizedText('继续归档', 'Continue archiving') })) return;
+      const reason = await inputAction(localizedText('请填写归档原因，方便以后回查为什么没有走质量放行。', 'Why is this project being archived instead of quality-released?'), { title: localizedText('归档原因', 'Archive reason'), label: localizedText('归档原因', 'Archive reason'), confirmLabel: localizedText('确认归档', 'Archive') });
+      if (reason === null) return;
+      if (!reason.trim()) return toast(localizedText('归档必须填写原因。', 'An archive reason is required.'), 'err');
+      try {
+        await api(`api/projects/${p.id}/transition`, { method: 'POST', body: { to: 'closed', mode: 'archive', reason: reason.trim() } });
+        toast(localizedText('项目已归档（未验证）', 'Project archived (unverified)'), 'ok');
+        if (state.drawerProject?.id === p.id) await refreshDrawer(p.id);
+        if (state.view === 'project-detail' && state.detailProjectId === p.id) await refreshProjectDetail(p.id);
+      } catch (error) { toast(error.message, 'err'); }
+    });
     $('#ov-delete', body).addEventListener('click', async () => {
       const confirmation = localizedText(`只删除工作台中的项目记录“${p.title}”，本地项目文件夹会保留。删除后项目记录不能直接恢复，确定继续吗？`, `Delete the workbench record for “${p.title}”? Its local project folder will remain, but the record cannot be restored.`);
       if (!await confirmAction(confirmation, { title: localizedText('删除项目记录', 'Delete project record'), confirmLabel: localizedText('删除记录', 'Delete record'), danger: true })) return;

@@ -12,9 +12,10 @@ import { PROVENANCE_FIELDS as CANONICAL_PROVENANCE_FIELDS, normalizeProvenance }
 import { currentWorkspaceCommit } from './workspace.js';
 import { getCurrentTestPlan } from './test-plan.js';
 import { testcaseDefinitionDigest } from './testcase.js';
+import { regressionExecutionScope } from './regression.js';
 
 const HOST_STATUSES = new Set(['queued', 'running', 'passed', 'failed', 'cancelled', 'timed_out', 'provider_error', 'blocked', 'not_run']);
-const REQUEST_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId'];
+const REQUEST_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId', 'regressionSetId', 'regressionSetVersion'];
 const RESULT_FIELDS = ['status', 'artifacts', 'errorCode', 'errorSummary', 'summary', 'providerExecutionId'];
 const ARTIFACT_FIELDS = ['relativePath', 'type', 'mimeType', 'size', 'sha256'];
 const ARTIFACT_POLICY_FIELDS = ['logs', 'screenshots', 'trace'];
@@ -159,9 +160,10 @@ function normalizeAttemptGroupId(value) {
   return value;
 }
 
-function requestProvenance(project, task, profile, profileVersion, provider, capability) {
+function requestProvenance(project, task, profile, profileVersion, provider, capability, scope = null) {
   const plan = getCurrentTestPlan(project, task.id);
-  const selectedTestcases = (plan?.testcaseIds || [])
+  const currentScope = scope || (plan ? regressionExecutionScope(project, plan) : { regressionSet: null, testcaseIds: [] });
+  const selectedTestcases = currentScope.testcaseIds
     .map((id) => (project.testcases || []).find((testcase) => testcase.id === id))
     .filter(Boolean);
   return normalizeProvenance({
@@ -176,6 +178,7 @@ function requestProvenance(project, task, profile, profileVersion, provider, cap
     sourceDigests: normalizeSourceDigests(task),
     commit: currentWorkspaceCommit(project),
     definitionDigest: plan ? testcaseDefinitionDigest(selectedTestcases) : null,
+    ...(currentScope.regressionSet ? { regressionSetId: currentScope.regressionSet.id, regressionSetVersion: currentScope.regressionSet.version } : {}),
   });
 }
 
@@ -192,6 +195,17 @@ export function validateHostExecutionRequest(project, qualityTaskId, input = {})
   const artifactPolicy = normalizeRequestArtifactPolicy(input.artifactPolicy, profileVersion.artifactPolicy);
   const { target, targetMetadata } = normalizeTarget(input.provider, input.target, profileVersion.targetPolicy);
   const attemptGroupId = normalizeAttemptGroupId(input.attemptGroupId);
+  const plan = getCurrentTestPlan(project, task.id);
+  const scope = plan ? regressionExecutionScope(project, plan) : { regressionSet: null, testcaseIds: [] };
+  const regressionSet = scope.regressionSet;
+  if (input.regressionSetId !== undefined) {
+    if (typeof input.regressionSetId !== 'string' || !input.regressionSetId.trim()) throw hostError('HOST_EXECUTION_INVALID', 'regressionSetId 无效');
+    if (!regressionSet || regressionSet.id !== input.regressionSetId) throw hostError('HOST_REGRESSION_STALE', '回归集已变化，请重新预览 Host 执行');
+  }
+  if (input.regressionSetVersion !== undefined) {
+    if (!Number.isInteger(input.regressionSetVersion) || input.regressionSetVersion <= 0) throw hostError('HOST_EXECUTION_INVALID', 'regressionSetVersion 必须是正整数');
+    if (!regressionSet || regressionSet.version !== input.regressionSetVersion) throw hostError('HOST_REGRESSION_STALE', '回归集版本已变化，请重新预览 Host 执行');
+  }
   const adapterId = `${input.provider}:${input.capability}`;
   return {
     projectId: project.id,
@@ -207,8 +221,15 @@ export function validateHostExecutionRequest(project, qualityTaskId, input = {})
     timeoutMs,
     artifactPolicy,
     expectedRevision: input.expectedRevision,
+    testcaseIds: [...scope.testcaseIds],
+    planTestcaseIds: [...(plan?.testcaseIds || [])],
+    ...(regressionSet ? {
+      regressionSetId: regressionSet.id,
+      regressionSetVersion: regressionSet.version,
+      regressionSet: structuredClone(regressionSet),
+    } : {}),
     ...(attemptGroupId ? { attemptGroupId } : {}),
-    provenance: requestProvenance(project, task, profile, profileVersion, input.provider, input.capability),
+    provenance: requestProvenance(project, task, profile, profileVersion, input.provider, input.capability, scope),
   };
 }
 

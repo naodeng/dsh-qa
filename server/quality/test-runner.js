@@ -10,6 +10,7 @@ import { isCurrentTestPlan } from './test-plan.js';
 import { currentWorkspaceCommit } from './workspace.js';
 import { normalizeProvenance } from './provenance.js';
 import { testcaseDefinitionDigest } from './testcase.js';
+import { regressionExecutionScope } from './regression.js';
 
 const MAX_LOG = 1024 * 1024;
 const MAX_ACTIVE_PREVIEWS = 20;
@@ -42,12 +43,15 @@ function authorizationSnapshot(project, planId, profileId) {
   if (!isCurrentTestPlan(project, plan)) throw new Error('测试计划不是当前版本');
   if (!profile || profile.disabled) throw new Error('执行配置不存在或已停用');
   const profileVersion = currentExecutionProfileVersion(profile);
-  const targetResolution = resolveExecutionTargets(project, profileVersion, plan.testcaseIds || []);
+  const scope = regressionExecutionScope(project, plan);
+  const targetResolution = scope.regressionSet && !scope.testcaseIds.length
+    ? resolveExecutionTargets(project, profileVersion, [], { requireTestcaseScope: true })
+    : resolveExecutionTargets(project, profileVersion, scope.testcaseIds);
   const argv = targetResolution.argv;
   const cwd = targetResolution.cwd;
   const effects = { declaredWrites: ['artifact-root'], networkIntent: profileVersion.networkIntent, filesystemEnforced: false, networkEnforced: false };
   const task = project.qualityTasks?.find((item) => item.id === plan.qualityTaskId);
-  const selectedTestcases = (plan.testcaseIds || [])
+  const selectedTestcases = scope.testcaseIds
     .map((id) => project.testcases?.find((item) => item.id === id))
     .filter(Boolean);
   const definitionDigest = testcaseDefinitionDigest(selectedTestcases);
@@ -58,6 +62,9 @@ function authorizationSnapshot(project, planId, profileId) {
     planId,
     planVersion: plan.version,
     qualityTaskId: plan.qualityTaskId || null,
+    planTestcaseIds: [...(plan.testcaseIds || [])],
+    testcaseIds: [...scope.testcaseIds],
+    regressionSet: scope.regressionSet ? structuredClone(scope.regressionSet) : null,
     profileId,
     profileVersion: profileVersion.version,
     sourceDigest,
@@ -70,8 +77,9 @@ function authorizationSnapshot(project, planId, profileId) {
     testcaseTargets: targetResolution.cases,
     unresolvedTestcaseIds: targetResolution.missingTestcaseIds,
     runnable: targetResolution.runnable,
+    scopeEmpty: targetResolution.scopeEmpty === true,
   };
-  return { ...authorization, testcaseIds: [...(plan.testcaseIds || [])], timeoutMs: profileVersion.timeoutMs, authorizationDigest: digest(authorization) };
+  return { ...authorization, timeoutMs: profileVersion.timeoutMs, authorizationDigest: digest(authorization) };
 }
 
 export function createRunPreview(project, planId, profileId) {
@@ -278,8 +286,10 @@ export async function startRun(project, previewToken, { defer = false, planId } 
       sourceDigests: preview.sourceDigests || [],
       commit: preview.commit ?? null,
       definitionDigest: preview.definitionDigest,
+      ...(preview.regressionSet ? { regressionSetId: preview.regressionSet.id, regressionSetVersion: preview.regressionSet.version } : {}),
     }),
   });
+  run.testcaseIds = [...(preview.testcaseIds || [])];
   try { reserveRunSlot(project.id, run.id); }
   catch (error) { project.testruns.pop(); throw error; }
   try {

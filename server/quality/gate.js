@@ -3,6 +3,28 @@ import { provenanceDifferences } from './provenance.js';
 
 const TERMINAL = new Set(['passed', 'failed', 'cancelled', 'timed-out', 'environment-error']);
 
+export const GATE_RULESETS = Object.freeze({
+  'gate-rules-v1': Object.freeze({ version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true }),
+  'gate-rules-v2': Object.freeze({
+    version: 'gate-rules-v2',
+    requireVerifiedEvidence: true,
+    blockCriticalOpenRisk: true,
+    checkOpenDefects: true,
+    checkRequirementCoverage: true,
+  }),
+});
+export const CURRENT_GATE_RULESET = 'gate-rules-v2';
+
+export function getGateRules(version = CURRENT_GATE_RULESET) {
+  const rules = GATE_RULESETS[version];
+  if (!rules) {
+    const error = new Error(`未知门禁规则版本：${version}`);
+    error.code = 'QUALITY_GATE_RULE_UNKNOWN';
+    throw error;
+  }
+  return { ...rules };
+}
+
 function digest(value) {
   return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
@@ -31,9 +53,14 @@ export function normalizeGate(gate = {}) {
 
 export function evaluateGate(facts = {}, rules = {}) {
   const provenance = facts.provenance || {};
+  const rulesetVersion = rules.version || 'gate-rules-v1';
+  const checkOpenDefects = rules.checkOpenDefects === true || rulesetVersion === 'gate-rules-v2';
+  const checkRequirementCoverage = rules.checkRequirementCoverage === true || rulesetVersion === 'gate-rules-v2';
   const run = facts.latestRun;
   const evidence = facts.evidence || [];
   const risks = facts.risks || [];
+  const defects = facts.defects || [];
+  const coverage = facts.coverage || { requirementIds: [], coveredRequirementRefs: [], uncoveredRequirementRefs: [] };
   const readyEvidence = evidence.filter((bundle) => bundle.state === 'ready');
   const checks = [];
   const legacyIdentity = ['projectId', 'qualityTaskId'];
@@ -62,19 +89,63 @@ export function evaluateGate(facts = {}, rules = {}) {
   const mediumHighRiskRefs = risks.filter((risk) => ['medium', 'high'].includes(risk.severity) && activeRisk(risk)).map((risk) => risk.id);
   const mediumHigh = mediumHighRiskRefs.length > 0;
   checks.push(check('medium-coverage', mediumHigh ? 'failed' : 'passed', 'warn', mediumHigh ? '存在未完全覆盖的中高风险范围' : '中高风险范围已覆盖', { waivable: true, riskRefs: mediumHighRiskRefs }));
+  const openDefects = defects.filter((defect) => !['closed', 'verified'].includes(defect?.status));
+  const severeDefects = openDefects.filter((defect) => ['critical', 'major', 'high'].includes(String(defect?.severity || '').toLowerCase()));
+  const openDefectRefs = sortedRefs(openDefects.map((defect) => defect?.id));
+  const severeDefectRefs = sortedRefs(severeDefects.map((defect) => defect?.id));
+  const uncoveredRequirementRefs = sortedRefs(coverage.uncoveredRequirementRefs || []);
+  const coverageRequirementRefs = sortedRefs(coverage.requirementIds || []);
+  if (checkOpenDefects) {
+    const failed = openDefects.length > 0;
+    const blocking = severeDefects.length > 0;
+    const explanation = blocking
+      ? `存在 ${severeDefects.length} 个未关闭的严重缺陷`
+      : failed ? `存在 ${openDefects.length} 个未关闭缺陷` : '没有未关闭缺陷';
+    checks.push(check('open-defects', failed ? 'failed' : 'passed', blocking ? 'block' : 'warn', explanation, {
+      waivable: failed && !blocking,
+      defectRefs: openDefectRefs,
+    }));
+  }
+  if (checkRequirementCoverage) {
+    const failed = uncoveredRequirementRefs.length > 0;
+    checks.push(check('requirement-coverage', failed ? 'failed' : 'passed', 'warn', failed
+      ? `存在 ${uncoveredRequirementRefs.length} 项需求未覆盖`
+      : '需求均已覆盖', {
+      waivable: true,
+      requirementRefs: failed ? uncoveredRequirementRefs : coverageRequirementRefs,
+    }));
+  }
   const verdict = checks.some((item) => item.status === 'failed' && item.severity === 'block') ? 'BLOCK' : checks.some((item) => item.status === 'failed') ? 'WARN' : 'PASS';
+  const inputDigest = digest({
+    provenance,
+    run: run?.id || '',
+    evidence: evidence.map((item) => item.id).sort(),
+    risks,
+    ...(checkOpenDefects ? { openDefectRefs } : {}),
+    ...(checkRequirementCoverage ? { coverageRequirementRefs, uncoveredRequirementRefs } : {}),
+  });
   return {
     verdict,
     checks,
-    rulesetVersion: rules.version || 'gate-rules-v1',
-    inputDigest: digest({ provenance, run: run?.id || '', evidence: evidence.map((item) => item.id).sort(), risks }),
+    rulesetVersion,
+    inputDigest,
     inputProvenance: structuredClone(provenance),
+    factBasis: {
+      criticalTest: { runRefs: sortedRefs([run?.id]), status: run?.status || null, resultTrust: run?.resultTrust || null },
+      coverage: {
+        requirementRefs: coverageRequirementRefs,
+        coveredRequirementRefs: sortedRefs(coverage.coveredRequirementRefs || []),
+        uncoveredRequirementRefs,
+      },
+      risks: { criticalRefs: sortedRefs(criticalRiskRefs), mediumHighRefs: sortedRefs(mediumHighRiskRefs) },
+      defects: { openRefs: openDefectRefs, severeRefs: severeDefectRefs },
+    },
     references: {
       runs: sortedRefs([run?.id]),
       evidence: sortedRefs(evidence.map((item) => item.id)),
       risks: sortedRefs(risks.map((risk) => risk.id)),
-      requirements: sortedRefs(facts.requirementRefs || []),
-      defects: sortedRefs(facts.defectRefs || []),
+      requirements: sortedRefs([...(facts.requirementRefs || []), ...(checkRequirementCoverage ? coverageRequirementRefs : [])]),
+      defects: sortedRefs([...(facts.defectRefs || []), ...(checkOpenDefects ? openDefectRefs : [])]),
     },
   };
 }

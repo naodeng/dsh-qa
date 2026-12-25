@@ -17,7 +17,8 @@ import { compareRuns } from './run-comparison.js';
 import { saveFailureAnalysis, promoteConfirmedDefect } from './failure-analysis.js';
 import { calculateRegressionSet, createRegressionSet, excludeRegressionCase, recalculateRegressionSet } from './regression.js';
 import { enqueueArtifactCleanup, runArtifactCleanup } from './evidence-retention.js';
-import { applyGateExceptions, evaluateGate, evaluateQualityGate, presentGate } from './gate.js';
+import { applyGateExceptions, CURRENT_GATE_RULESET, evaluateGate, evaluateQualityGate, getGateRules, presentGate } from './gate.js';
+import { evaluateProjectClosure } from './closure.js';
 import { buildGateFacts } from './gate-facts.js';
 import { buildDeliveryReport } from './report.js';
 import { buildGateTrend } from './gate-trend.js';
@@ -92,7 +93,7 @@ function qualityInsightFailure(res, fail, error) {
 
 const LOCAL_PROFILE_FIELDS = ['name', 'executor', 'cwdRelative', 'targetFiles', 'networkIntent', 'timeoutMs'];
 const HOST_PROFILE_FIELDS = ['name', 'kind', 'provider', 'capabilities', 'targetPolicy', 'artifactPolicy', 'timeoutMs'];
-const HOST_EXECUTION_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId'];
+const HOST_EXECUTION_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId', 'regressionSetId', 'regressionSetVersion'];
 const HOST_RETRY_FIELDS = ['expectedRevision', 'qualityTaskRevision'];
 const HOST_EXECUTION_STATUSES = new Set(['queued', 'running', 'passed', 'failed', 'cancelled', 'timed_out', 'provider_error', 'blocked', 'not_run']);
 const TERMINAL_HOST_EXECUTION_STATUSES = new Set(['passed', 'failed', 'cancelled', 'timed_out', 'provider_error', 'blocked', 'not_run']);
@@ -162,6 +163,7 @@ function createHostTestRun(project, execution, testRunPatch, clock = () => new D
     summary: testRunPatch.summary || '',
     provenance: testRunPatch.provenance,
   });
+  if (Array.isArray(execution.request?.testcaseIds)) run.testcaseIds = [...execution.request.testcaseIds];
   const artifactDir = execution.stagingRoot || (project?.artifactRoot ? path.join(project.artifactRoot, `${execution.id}.staging`) : undefined);
   Object.assign(run, testRunPatch, { ...(artifactDir ? { artifactDir } : {}), revision: 1, updatedAt: clock() });
   return run;
@@ -180,7 +182,7 @@ function latestActiveAttempt(project, attemptGroupId) {
 }
 
 function hostFailure(res, fail, error) {
-  const status = error?.code === 'QUALITY_REVISION_CONFLICT' || error?.code === 'HOST_EXECUTION_NOT_CANCELLABLE' || error?.code === 'HOST_EXECUTION_SUPERSEDED' || error?.code === 'HOST_EXECUTION_RETRY_IN_FLIGHT' ? 409 : 400;
+  const status = error?.code === 'QUALITY_REVISION_CONFLICT' || error?.code === 'HOST_EXECUTION_NOT_CANCELLABLE' || error?.code === 'HOST_EXECUTION_SUPERSEDED' || error?.code === 'HOST_EXECUTION_RETRY_IN_FLIGHT' || error?.code === 'HOST_REGRESSION_STALE' ? 409 : 400;
   return fail(res, status, error?.message || 'Host execution 请求无效', error?.code);
 }
 
@@ -562,6 +564,7 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
         artifactPolicy: previous.artifactPolicy,
         expectedRevision: qualityTaskRevision,
         attemptGroupId: previous.attemptGroupId,
+        ...(previous.request?.regressionSetId ? { regressionSetId: previous.request.regressionSetId, regressionSetVersion: previous.request.regressionSetVersion } : {}),
       });
       const result = await startAndPersistHostExecution(c, request, hostAdapterFor(hostAdapters, request), store, broadcast, emitProject, { onComplete: releaseRetryClaim });
       previous.supersededBy = result.execution.id;
@@ -936,16 +939,22 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     if (!c) return fail(res, 404, '项目不存在');
     if (!onlyFields(body, ['before'])) return fail(res, 400, '包含不允许的字段');
     await refreshEvidence(c);
-    return ok(res, { gate: evaluateQualityGate(c) });
+    let closure;
+    try { closure = evaluateProjectClosure(c); }
+    catch (error) { return fail(res, 400, error.message, error.code); }
+    return ok(res, { gate: evaluateQualityGate(c), closure });
   }
 
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'quality-tasks' && parts[4] && parts[5] === 'gates' && parts[6] === 'evaluate' && m('POST')) {
     const c = store.getProject(parts[2]);
     const task = c && getQualityTask(c, parts[4]);
     if (!task) return fail(res, 404, '质量任务不存在');
-    if (!onlyFields(body, [])) return fail(res, 400, '包含不允许的字段');
+    if (!onlyFields(body, ['rulesetVersion'])) return fail(res, 400, '包含不允许的字段');
+    let rules;
+    try { rules = getGateRules(body?.rulesetVersion || CURRENT_GATE_RULESET); }
+    catch (error) { return fail(res, 400, error.message, error.code); }
     await refreshEvidence(c);
-    const result = evaluateGate(buildGateFacts(c, task), { version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
+    const result = evaluateGate(buildGateFacts(c, task), rules);
     const gate = { id: store.uid('gate'), kind: 'computed', revision: 1, qualityTaskId: task.id, ...result, exceptions: [], calculatedAt: store.now() };
     c.gates.push(gate); store.touch(c); store.persist();
     broadcast('quality.gate.updated', { projectId: c.id, entityId: gate.id, revision: gate.revision, updatedAt: gate.calculatedAt });

@@ -39,12 +39,12 @@
 | QA-009 用例与证据 | P0 VERIFIED | #27 缺用例版本摘要。编辑后阻止复用过期结果 | M2 TASK-013 |
 | QA-010 人工执行 | P1 VERIFIED | 用例状态不能说明谁在何时验证了哪个版本。补齐记录 | M2 TASK-014 |
 | QA-011 计划工作台 | P1 VERIFIED | 部分步骤依赖 API。让 QA 在界面完成计划与执行 | M2 TASK-015 |
-| QA-012 回归执行 | P1 PARTIAL | 门禁检查回归版本但运行未记录。支持重跑恢复 | M3 TASK-016 |
-| QA-013 范围选择 | P1 PARTIAL | 当前自动集取项目全部用例。解释选择与降级依据 | M3 TASK-017 |
-| QA-014 项目结项 | P1 PARTIAL | 任务门禁与项目结项规则不同。区分归档与质量放行 | M3 TASK-018 |
+| QA-012 回归执行 | P1 VERIFIED | 门禁检查回归版本但运行未记录。支持重跑恢复 | M3 TASK-016 |
+| QA-013 范围选择 | P1 VERIFIED | 当前自动集取项目全部用例。解释选择与降级依据 | M3 TASK-017 |
+| QA-014 项目结项 | P1 VERIFIED | 任务门禁与项目结项规则不同。区分归档与质量放行 | M3 TASK-018 |
 | QA-015 例外期限 | P1 VERIFIED | 例外覆盖检查快照。展示当前有效状态并保留历史 | M1 TASK-019 |
 | QA-016 报告引用 | P1 VERIFIED | 正常通过仍报告运行 ID 缺失。按类型追溯结果 | M1 TASK-020 |
-| QA-017 门禁规则 | P1 PARTIAL | 质量域要求可复核。保存规则版本与每项判断依据 | M3 TASK-021 |
+| QA-017 门禁规则 | P1 VERIFIED | 质量域要求可复核。保存规则版本与每项判断依据 | M3 TASK-021 |
 | QA-018 入口一致 | P1 PARTIAL | HTTP 和 DSH 重复实现决定逻辑。统一校验与审计 | M3 TASK-022 |
 | QA-019 可靠提交 | P1 PARTIAL | 延迟写入有确认窗口。保证关键记录重启可读 | M4 TASK-024–026 |
 | QA-020 会话切换 | P1 VERIFIED | 项目异步响应可能乱序。避免消息和附件归属错位 | M1 TASK-028 |
@@ -127,10 +127,10 @@
 
 | Task · 名称 | 优先级 | 状态 | 前置 | 实施范围 | 验收与验证 |
 | --- | --- | --- | --- | --- | --- |
-| TASK-016 回归执行 | P1 | OPEN | TASK-005、TASK-012 | 预览明确回归集归属、ID、版本和实际范围，Local 与 Host 传递适用字段 | failure-regression、harness-execution 验证排除项变更使预览失效，匹配新版本执行后恢复 |
-| TASK-017 选择依据 | P1 | OPEN | TASK-016 | regression 根据需求、风险、缺陷、历史失败给出纳入理由，保存排除原因 | failure-regression 验证可解释的子集，依据不足时明确标注全量降级 |
-| TASK-018 结项策略 | P1 | OPEN | TASK-003、TASK-008、TASK-016 | 确认发布范围、归档和无运行策略，统一任务聚合与项目 transition | quality-gate、http-api 覆盖无运行、未解决失败、重跑、历史项目，普通归档不标成已验证放行 |
-| TASK-021 规则版本 | P1 | OPEN | TASK-013、TASK-016、TASK-018、TASK-020 | gate 标识规则版本，记录关键失败、覆盖、风险及未关闭缺陷的事实依据 | quality-gate、gate-trend 验证规则组合及版本切换，历史记录不重写 |
+| TASK-016 回归执行 | P1 | DONE | TASK-005、TASK-012 | 预览明确回归集归属、ID、版本和实际范围，Local 与 Host 传递适用字段 | failure-regression、harness-execution 验证排除项变更使预览失效，匹配新版本执行后恢复 <br>**2026-12-25 DONE**：预览/运行记录 `regressionSet`、实际 `testcaseIds`，排除/重算使旧预览失效，全部排除不回退 profile 目标；Local provenance 与 Host 请求/映射传递回归集 ID/版本并拒绝过期 Host 请求，运行重跑可恢复门禁。`test-runner`、`gate-facts`、`harness-execution` 验证。 |
+| TASK-017 选择依据 | P1 | DONE | TASK-016 | regression 根据需求、风险、缺陷、历史失败给出纳入理由，保存排除原因 | failure-regression 验证可解释的子集，依据不足时明确标注全量降级 <br>**2026-12-25 DONE**：计算回归集追加逐用例 `reasons`（需求关联、sourceRiskIds/风险标签、未关闭缺陷关联和历史失败运行），`selection.mode` 标记 targeted/full-fallback/empty，依据不足时写 `fallback:insufficient-basis`；排除仍保留操作者与理由。 |
+| TASK-018 结项策略 | P1 | DONE | TASK-003、TASK-008、TASK-016 | 确认发布范围、归档和无运行策略，统一任务聚合与项目 transition | quality-gate、http-api 覆盖无运行、未解决失败、重跑、历史项目，普通归档不标成已验证放行 <br>**2026-12-25 DONE**：新增按任务聚合的 `evaluateProjectClosure`，release 需范围内任务在当前事实下 PASS（无运行/未解决失败阻断，重跑通过可恢复；无任务时回退项目级历史判定）；archive 允许但记录 `archive-unverified`/`verified:false` 与质量阻断信息，历史关闭无 closure 为 `legacy-unverified`；transition 与概览归档入口记录范围和原因，项目卡/详情区分标签。`project-closure`、`http-api`、`project-detail` E2E 验证。 |
+| TASK-021 规则版本 | P1 | DONE | TASK-013、TASK-016、TASK-018、TASK-020 | gate 标识规则版本，记录关键失败、覆盖、风险及未关闭缺陷的事实依据 | quality-gate、gate-trend 验证规则组合及版本切换，历史记录不重写 <br>**2026-12-25 DONE**：新增 `gate-rules-v2`（在 v1 五项上增加未关闭缺陷与需求覆盖）和 `factBasis`（关键运行/覆盖/风险/缺陷引用），evaluate API 可显式选 v1/v2、默认 v2，门禁与趋势保留历史 `rulesetVersion`；未知版本 400。`quality-gate`、`gate-trend`、`http-api` 验证。 |
 | TASK-022 共享业务操作 | P1 | OPEN | TASK-006、TASK-010、TASK-011 | 将风险决定、用例更新、计划操作收敛到领域函数，入口仅转换参数 | http-api、quality-tools 对照已有共同入口的冲突、审计、事件；不新增 #27 专用工具 |
 | TASK-033 真实业务回归 | P1 | OPEN | TASK-015、TASK-017、TASK-021 | 补全 test-execution 和 quality-gate 浏览器流程，走公开入口 | E2E 覆盖执行到报告、编辑失效、失败回归、双任务、再分析、中断恢复与例外到期 |
 | TASK-034 跨入口契约 | P1 | OPEN | TASK-022 | 对 HTTP 和 DSH 共用行为参数化测试，比较业务结果及版本 | http-api、dsh-tools 校验白名单、冲突、历史兼容，只有协议与来源差异 |

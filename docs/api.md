@@ -29,7 +29,7 @@
 | `GET /api/projects/:projectId` | 当前项目详情；读取前会验证已有证据完整性，按读取时间投影门禁例外，并去除产物路径和运行命令 | `200 { project }` |
 | `PATCH /api/projects/:projectId` | 只更新 `store.updateProject` 支持的项目基础字段 | `200 { project }` |
 | `DELETE /api/projects/:projectId` | 删除项目并排队清理不再引用的产物；不删除 DSH 会话 | `200 {}` |
-| `POST /api/projects/:projectId/transition` | `{ to }` 为看板阶段；`closed` 会先检查项目级质量门禁 | `200`；门禁阻断为 `409` |
+| `POST /api/projects/:projectId/transition` | `{ to }` 为看板阶段；进入 `closed` 时使用 `{ mode?: "release"\|"archive", qualityTaskIds?, actorLabel?, reason? }`（也接受嵌套 `closure`），`release` 要求范围内每个质量任务按当前事实通过门禁，`archive` 明确记录为未验证归档 | `200 { project: { closureMode, closureOutcome, closureVerified } }`；release 阻断 `409 QUALITY_PROJECT_CLOSURE_BLOCKED` |
 | `POST /api/projects/:projectId/workspace` | 在数据目录内创建/修复项目工作目录 | `200 { path }` |
 | `POST /api/projects/:projectId/workspace/open` | 仅在 macOS 直接打开文件夹（`open`） | `200 { path }`；其他系统 `400` |
 | `POST /api/projects/:projectId/schedule` | 新建日程或里程碑；`{ title, date, type? }` | `200 { item, type }` |
@@ -65,10 +65,10 @@
 | `POST /api/projects/:projectId/test-plans` | 初始计划：`{ qualityTaskId, testcaseIds }`，非空且属于本项目；不允许 `profileId` | `201 { plan }`；已有计划 `409 QUALITY_TEST_PLAN_EXISTS` |
 | `POST /api/projects/:projectId/test-plans/:planId/review` | `{ expectedRevision, actorLabel }`；只有当前计划可评审 | `200 { plan }` |
 | `POST /api/projects/:projectId/test-plans/:planId/versions` | `{ expectedRevision, testcaseIds }`；只能从唯一当前版本派生，旧版本设为 `superseded` | `201 { plan }`；旧版本/重复版本冲突 `409` |
-| `POST /api/projects/:projectId/test-plans/:planId/run-preview` | `{ profileId }`；计划必须为当前已评审版本 | `200 { preview }`；计划/配置不合法为 `400` |
+| `POST /api/projects/:projectId/test-plans/:planId/run-preview` | `{ profileId }`；计划必须为当前已评审版本；若该任务存在当前回归集，实际范围取计划用例与回归集包含项的交集（已排除项不运行） | `200 { preview }`；计划/配置不合法为 `400`；预览含 `regressionSet`、`testcaseIds`、`planTestcaseIds`、`scopeEmpty` |
 | `POST /api/projects/:projectId/test-plans/:planId/runs` | `{ previewToken }`；一次性消费预览并排队本地运行 | `202 { run }`；过期 `409`，目标缺口 `400` |
 
-用例正文更新只在值实际变化时增加 `definitionRevision` 并追加 `definitionHistory`；已有历史不可覆盖。计划初始版本为 `draft`/`version: 1`，创建计划只写审计和 SSE，不自动评审。预览包含 `definitionDigest`、`testcaseTargets`（逐用例 `bound`/`missing-target`/`missing-file`/`invalid-target`/`outside-workspace`）、`unresolvedTestcaseIds` 和 `runnable`；存在目标缺口时预览可查看，但启动会被 `QUALITY_EXECUTION_TARGET_MISSING` 拒绝。
+用例正文更新只在值实际变化时增加 `definitionRevision` 并追加 `definitionHistory`；已有历史不可覆盖。计划初始版本为 `draft`/`version: 1`，创建计划只写审计和 SSE，不自动评审。预览包含 `definitionDigest`、`testcaseTargets`（逐用例 `bound`/`missing-target`/`missing-file`/`invalid-target`/`outside-workspace`）、`unresolvedTestcaseIds` 和 `runnable`；存在目标缺口时预览可查看，但启动会被 `QUALITY_EXECUTION_TARGET_MISSING` 拒绝。计划所属任务存在当前回归集时，预览给出 `regressionSet: { id, qualityTaskId, version, status, selectedMode, testcaseIds, includedTestcaseIds, excludedTestcaseIds, outOfPlanTestcaseIds }`，`testcaseIds` 为实际运行范围（计划范围内且回归集未排除），排除/重算改变版本会使旧预览失效；全部排除时 `runnable:false` 且 `scopeEmpty:true`，不会退回配置目标。运行记录 `testcaseIds` 并在 provenance 保存 `regressionSetId`/`regressionSetVersion`，Host 请求同样校验并传递这两个字段。
 
 人工执行记录独立于 `testruns`，`actorLabel` 和 `manual-attested` 都是操作者自报，不构成受控自动化或门禁通过。记录保存用例的 `definitionRevision`；正文变化后报告把旧记录标为 `stale`。交付报告返回 `manualExecutions` 和 `manualExecutionSummary`，其中 `result` 计数不会进入受控运行或门禁结论；人工记录引用的证据会阻止产物清理，缺证据/缺陷引用按项目内现有对象校验。
 
@@ -79,7 +79,7 @@
 | `POST /api/projects/:projectId/execution-profiles` | 本地：`{ name, executor: node-test\|playwright, cwdRelative, targetFiles, networkIntent?, timeoutMs? }`；Host：`{ name, kind: "host", provider, capabilities, targetPolicy, artifactPolicy, timeoutMs }` | `201 { profile }` |
 | `POST /api/projects/:projectId/execution-profiles/:profileId/versions` | 上述字段加 `expectedRevision`；追加不可变版本 | `201 { profile: version }`；旧版本 `409` |
 | `POST /api/projects/:projectId/execution-profiles/:profileId/disable` | `{ expectedRevision }` | `200 { profile }` |
-| `POST /api/projects/:projectId/quality-tasks/:taskId/host-executions/preview` | Host 请求字段：`profileId, provider, capability, target, timeoutMs?, artifactPolicy?, expectedRevision, attemptGroupId?`；校验适配器和边界，但不启动 | `200 { preview }` |
+| `POST /api/projects/:projectId/quality-tasks/:taskId/host-executions/preview` | Host 请求字段：`profileId, provider, capability, target, timeoutMs?, artifactPolicy?, expectedRevision, attemptGroupId?, regressionSetId?, regressionSetVersion?`；回归集字段若提供须匹配当前版本，否则 `HOST_REGRESSION_STALE`；校验适配器和边界，但不启动 | `200 { preview }` |
 | `POST /api/projects/:projectId/quality-tasks/:taskId/host-executions` | 同上，需有注入的适配器；无适配器时按受控状态落库 | `202 { execution, testRun }` |
 | `GET /api/projects/:projectId/host-executions/:executionId` | 查询 Host 执行和对应运行 | `200 { execution, testRun }` |
 | `POST /api/projects/:projectId/host-executions/:executionId/cancel` | `{ expectedRevision }`；仅 queued/running | `200`；非取消状态 `409` |
@@ -102,7 +102,7 @@
 | `POST /api/projects/:projectId/failure-analyses/:analysisId/promote-defect` | `{ expectedRevision, confirmed: true, actor / actorLabel? }`；未确认不能升级 | `201 { defect }`；重复升级 `409` |
 | `GET /api/projects/:projectId/regression-sets` | 列出回归集 | `200 { regressionSets }` |
 | `POST /api/projects/:projectId/regression-sets` | `{ name, testCaseIds }` 手工建立 | `201 { regressionSet }` |
-| `POST /api/projects/:projectId/quality-tasks/:taskId/regression-sets` | `{ name?, inputDigest? }` 按任务风险、需求、缺陷生成确定性回归集 | `201` 或已存在时 `200` |
+| `POST /api/projects/:projectId/quality-tasks/:taskId/regression-sets` | `{ name?, inputDigest? }` 按需求关联、任务风险、未关闭缺陷与历史失败生成可解释回归集；每例 `cases[].reasons` 记录依据，`selection.mode` 为 `targeted`/`full-fallback`/`empty`，依据不足时明确全量降级 | `201` 或已存在时 `200` |
 | `POST /api/projects/:projectId/regression-sets/:setId/recalculate` | `{ expectedRevision, inputDigest? }` | `200 { regressionSet }` |
 | `POST /api/projects/:projectId/regression-sets/:setId/exclude` | `{ expectedRevision, testCaseId, actor, reason }`；排除必须写理由 | `200 { regressionSet }` |
 
@@ -110,8 +110,8 @@
 
 | 方法与路径 | 请求/语义 | 成功 |
 | --- | --- | --- |
-| `GET /api/projects/:projectId/quality-gate` | 项目级聚合质量门禁（扫描项目运行/证据/高风险） | `200 { gate }` |
-| `POST /api/projects/:projectId/quality-tasks/:taskId/gates/evaluate` | 按当前任务事实计算并保存 `gate-rules-v1` 计算门禁 | `201 { gate }` |
+| `GET /api/projects/:projectId/quality-gate` | 项目级聚合质量门禁（扫描项目运行/证据/高风险）与当前 `closure` 发布评估；无任务时回退历史项目级判定 | `200 { gate, closure }` |
+| `POST /api/projects/:projectId/quality-tasks/:taskId/gates/evaluate` | 可传 `{ rulesetVersion?: "gate-rules-v1"\|"gate-rules-v2" }`，默认 `gate-rules-v2`；按当前任务事实计算并保存带规则版本和事实依据的门禁 | `201 { gate }`；未知规则版本 `400 QUALITY_GATE_RULE_UNKNOWN` |
 | `GET /api/projects/:projectId/gates/:gateId` | 查询门禁；计算门禁按当前时间投影例外，审批门禁不暴露不可信历史审批人 | `200 { gate }` |
 | `POST /api/projects/:projectId/gates/:gateId/exceptions` | `{ expectedRevision, checkKey, actorLabel, reason, expiresAt }`；只接受可豁免的失败检查，保存原始 checks 并追加例外；计算门禁不能绕过阻断项 | `201 { gate }`；响应为按当前时间投影的 `gate` |
 | `GET /api/projects/:projectId/quality-tasks/:taskId/reports` | 从该任务最新保存的计算门禁生成交付报告，不重新计算门禁；引用按运行/证据/风险/需求/缺陷分类 | `200 { report }` |
@@ -120,6 +120,8 @@
 | `POST /api/projects/:projectId/artifact-cleanup/:jobId/run` | 执行清理任务并记录重试 | `200 { job }` |
 
 计算门禁固定字段 `verdict`（`PASS`/`WARN`/`BLOCK`）、`checks`、`rulesetVersion`、`inputDigest`、`inputProvenance` 和 `staleFields`（来源不一致时写入 `stale-evidence` 检查）。已保存的 `checks`/`verdict` 是计算时的原始依据，例外只追加到 `exceptions`；读取门禁、项目详情、趋势和报告时按当前时间计算有效状态，并返回 `originalChecks`、`originalVerdict`、`effectiveAt` 以及每条例外的 `effectiveStatus`（`active`/`expired`/`invalid`）。报告返回 `references: { runs, evidence, risks, requirements, defects }`，并兼容旧记录中把运行 ID 放在 `evidenceRefs` 的形态；缺失或损坏的证据仍产生告警。过期例外自动失效，但不能把阻断项豁免为 PASS。
+
+`gate-rules-v2` 在 v1 的五项检查上增加 `open-defects`（未关闭 critical/major/high 缺陷阻断、其余未关闭缺陷 WARN）和 `requirement-coverage`（未覆盖需求的 WARN），并写入 `factBasis`（关键运行、覆盖、风险、未关闭缺陷的引用依据）。`gate-rules-v1` 的旧门禁保持原 checks/verdict；趋势点保留每条历史记录的 `rulesetVersion`，重评或规则切换不重写旧记录。项目结项记录在项目详情的 `closure`：`outcome` 为 `release-verified`/`archive-unverified`/`release-blocked`，`verified` 只在质量放行成功时为 true；历史关闭但没有 closure 的项目为 `legacy-unverified`。归档可保留未解决的 `qualityBlockers` 以便审计，但 `blockers` 为空且不会被标为已验证放行。
 
 ## 8. 退役与兼容入口
 

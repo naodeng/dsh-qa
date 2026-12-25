@@ -212,7 +212,7 @@ function commandForTargets(project, root, profileVersion, targets) {
   return [playwright, 'test', ...targets];
 }
 
-export function resolveExecutionTargets(project, profileVersion, testcaseIds = []) {
+export function resolveExecutionTargets(project, profileVersion, testcaseIds = [], options = {}) {
   if (!EXECUTORS.has(profileVersion.executor)) throw new Error('不支持的执行器');
   const workspace = path.resolve(project.workspacePath || '.');
   const root = fs.realpathSync.native(workspace);
@@ -220,6 +220,9 @@ export function resolveExecutionTargets(project, profileVersion, testcaseIds = [
   if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('执行工作目录不存在');
 
   if (!testcaseIds.length) {
+    if (options.requireTestcaseScope) {
+      return { cwd, root, targets: [], cases: [], missingTestcaseIds: [], runnable: false, argv: [], scopeEmpty: true };
+    }
     const targets = [...(profileVersion.targetFiles || [])];
     if (!targets.length) throw new Error('没有可执行的目标文件');
     const invalid = targets.map((target) => targetStatus(project, root, cwd, target)).find((item) => item.status !== 'bound');
