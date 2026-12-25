@@ -4,6 +4,18 @@
 
 当前路线以 [版本语义与路线边界](./2026-09-15-version-map.md) 为准。当前发布基线是 `v0.8.2`；本版修复了 QA Skills 官网卡片结构调整后的目录解析问题。外部 provider 的真实执行仍需按具体 provider 单独验收。
 
+## 当前迭代
+
+- [统一 Backlog](./backlog.md) 维护需求来源、优先级、62 个任务的依赖、状态与验证要求。
+- [M0–M5 Roadmap](./2026-09-15-version-map.md#roadmap) 维护迭代完成条件及发布边界。M0 已关闭；M1 的 TASK-001–008 与 M2 的 TASK-009–013 已按 P0 批次完成，余下任务继续按 Backlog 依赖推进。
+
+## 当前实现契约与历史核销
+
+- [架构与关键决策](../architecture.md)：当前运行形态、存储、会话、证据和信任边界。
+- [HTTP API 契约](../api.md)：真实路由、版本约束、稳定错误码和退役入口。
+- [贡献与发布指南](../../CONTRIBUTING.md)：测试、提交、文档维护和发布步骤。
+- [2026-12-25 历史文档核销](./2026-12-25-documentation-audit.md)：基线 74 份文档的 Keep / Update / Merge / Archive / Delete / Pending 去向与需求 ID 映射。
+
 ## 已发布质量基线
 
 | 文档 | 说明 |
@@ -18,6 +30,12 @@
 
 ## 当前路线：`0.5.0`—`1.0.0`
 
+### 后续需求草案
+
+| 文档 | 说明 |
+| --- | --- |
+| [2026-12-11-testcase-update-test-plan-create-api-requirements.md](./2026-12-11-testcase-update-test-plan-create-api-requirements.md) | Issue #27：用例正文更新、初始测试计划创建及证据一致性要求 |
+
 ### 需求、方案与技术契约
 
 | 文档 | 说明 |
@@ -30,11 +48,11 @@
 | [2026-09-15-harness-compatibility.md](./2026-09-15-harness-compatibility.md) | 0.5.0 Panel/Slot 兼容矩阵与证据记录（含 0.4.1 历史基线） |
 | [2026-12-13-harness-0.3.0-rc1-impact-assessment.md](./2026-12-13-harness-0.3.0-rc1-impact-assessment.md) | `dsh-v0.3.0-rc.1` 升级影响：模型目录 RPC 迁移与实宿主 Smoke 记录 |
 
-### 分版实施计划
+### 分版设计与历史实施依据
 
 | 计划 | 主题 |
 | --- | --- |
-| [2026-09-15-workbench-iterations.md](../superpowers/plans/2026-09-15-workbench-iterations.md) | 当前路线总计划 |
+| [2026-09-15-workbench-iterations.md](../superpowers/plans/2026-09-15-workbench-iterations.md) | Harness 分版规划背景，当前排期见上方 Roadmap |
 | [2026-09-15-workbench-0.4.1.md](../superpowers/plans/2026-09-15-workbench-0.4.1.md) | Harness 0.1.6 兼容性加固 |
 | [2026-09-15-workbench-0.5.0.md](../superpowers/plans/2026-09-15-workbench-0.5.0.md) | Native Harness Panel Integration |
 | [2026-09-15-workbench-0.6.0.md](../superpowers/plans/2026-09-15-workbench-0.6.0.md) | Native QA Execution & Action Desk |

@@ -253,7 +253,9 @@ export function addFeed(entry) {
   return entry;
 }
 
-// ---------- 会话 ----------
+// ---------- 旧会话文件 ----------
+// 独立对话 API 已退役（相关路由返回 410）；保留读写辅助函数仅用于读取既有本地文件，
+// 新会话、模型和附件统一由 DSH 原生通道管理，不应把这里重新接回产品入口。
 export function loadConv(projectId) {
   try {
     return JSON.parse(fs.readFileSync(path.join(CONV_DIR, projectId + '.json'), 'utf8'));

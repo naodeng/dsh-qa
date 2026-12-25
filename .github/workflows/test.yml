@@ -17,6 +17,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run static preflight without external checkouts
+        run: npm run check
+
       - name: Checkout QA Skills source
         uses: actions/checkout@v4
         with:
@@ -28,15 +40,6 @@ jobs:
         with:
           repository: naodeng/naodeng.com.cn
           path: test-fixtures/naodeng.com.cn
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium

@@ -352,6 +352,33 @@ test('project details never expose execution paths or argv', async () => {
   assert.equal('command' in payload.project.testruns[0], false);
 });
 
+test('retired standalone chat endpoints return 410 and preserve legacy conversation files', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '旧会话兼容项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const legacyPath = path.join(dataDir, 'conv', `${projectId}.json`);
+  fs.mkdirSync(path.dirname(legacyPath), { recursive: true });
+  const legacyContent = JSON.stringify({ messages: [{ role: 'user', content: 'legacy history' }] });
+  fs.writeFileSync(legacyPath, legacyContent);
+
+  for (const [method, pathname] of [
+    ['POST', `/api/projects/${projectId}/chat`],
+    ['POST', `/api/projects/${projectId}/chat/stop`],
+    ['DELETE', `/api/projects/${projectId}/conv`],
+    ['GET', '/api/settings'],
+  ]) {
+    const response = await fetch(`${base}${pathname}`, {
+      method,
+      ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: '{}' } : {}),
+    });
+    assert.equal(response.status, 410, `${method} ${pathname}`);
+    assert.equal((await response.json()).ok, false);
+  }
+  assert.equal(fs.readFileSync(legacyPath, 'utf8'), legacyContent);
+});
+
 test('computed gate API persists evaluations, protects revisions, and projects reports and trends', async () => {
   const created = await (await fetch(`${base}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '计算门禁 API 项目', createWorkspace: false }) })).json();
   const projectId = created.project.id;
