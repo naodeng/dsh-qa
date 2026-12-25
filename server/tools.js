@@ -4,7 +4,9 @@ import * as store from './store.js';
 import { broadcast } from './sse.js';
 import { projectCard, computeStats, KANBAN_COLUMNS } from './board.js';
 import { createAnalysisRequest, saveAnalysis, commitQualityMutation } from './quality/analysis.js';
+import { decideQualityRisk } from './quality/risks.js';
 import { createTestRun } from './quality/test-run.js';
+import { createTestCase } from './quality/testcase.js';
 
 export const TOOL_CN = {
   project_get: '读取项目信息',
@@ -154,7 +156,7 @@ export async function executeTool(projectId, name, args = {}) {
     case 'testcase_add': {
       const title_ = str(args.title).trim();
       if (!title_) return { ok: false, error: '缺少用例标题' };
-      const t = { id: store.uid('tc'), title: title_, kind: args.kind || 'functional', priority: args.priority || 'P2', preconditions: str(args.preconditions), steps: str(args.steps), expected: str(args.expected), trace: str(args.trace), risks: Array.isArray(args.risks) ? args.risks.map(str) : [], status: args.status || 'draft', at: store.now() };
+      const t = createTestCase({ id: store.uid('tc'), title: title_, kind: args.kind || 'functional', priority: args.priority || 'P2', preconditions: str(args.preconditions), steps: str(args.steps), expected: str(args.expected), trace: str(args.trace), risks: Array.isArray(args.risks) ? args.risks.map(str) : [], status: args.status || 'draft', at: store.now() });
       p.testcases.push(t);
       store.touch(p); store.persist();
       afterChange(projectId, { type: 'evidence', label: `AI 登记用例：${t.title}（${t.priority}${t.trace ? ` · ${t.trace}` : ''}）` });
@@ -306,23 +308,12 @@ export async function executeTool(projectId, name, args = {}) {
     }
 
     case 'qa_quality_risk_decide': {
-      const task = p.qualityTasks?.find((item) => item.id === args.taskId && item.projectId === p.id);
-      const risk = task?.risks?.find((item) => item.id === args.riskId);
-      if (!task || !risk) return { ok: false, error: '质量任务或风险不存在' };
-      if (task.version !== args.expectedRevision) return { ok: false, code: 'QUALITY_REVISION_CONFLICT' };
-      if (!['confirm', 'dismiss', 'mitigate', 'accept', 'close'].includes(args.action)) return { ok: false, error: '风险决定无效' };
-      if (!str(args.actorLabel).trim()) return { ok: false, error: '需要确认人' };
-      const updated = commitQualityMutation(p, task.id, args.expectedRevision, (target) => {
-        const targetRisk = target.risks.find((item) => item.id === args.riskId);
-        if (args.action === 'confirm') targetRisk.assessmentStatus = 'confirmed';
-        if (args.action === 'dismiss') targetRisk.assessmentStatus = 'dismissed';
-        if (args.action === 'mitigate') targetRisk.dispositionStatus = 'mitigated';
-        if (args.action === 'accept') targetRisk.dispositionStatus = 'accepted';
-        if (args.action === 'close') targetRisk.dispositionStatus = 'closed';
-        target.decisions ||= [];
-        target.decisions.push({ riskId: targetRisk.id, action: args.action, actorLabel: str(args.actorLabel).trim(), reason: str(args.reason), createdAt: store.now() });
-      }, { action: 'risk-decide', source: 'dsh-tool', actorLabel: str(args.actorLabel).trim() });
-      return { ok: true, task: updated };
+      try {
+        const updated = decideQualityRisk(p, args.taskId, args, { source: 'dsh-tool' });
+        return { ok: true, task: updated };
+      } catch (error) {
+        return { ok: false, error: error.message, ...(error.code ? { code: error.code } : {}) };
+      }
     }
 
     case 'qa_quality_test_scope_suggest': {

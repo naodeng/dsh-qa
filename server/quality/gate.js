@@ -1,15 +1,7 @@
 import crypto from 'node:crypto';
+import { provenanceDifferences } from './provenance.js';
 
 const TERMINAL = new Set(['passed', 'failed', 'cancelled', 'timed-out', 'environment-error']);
-const provenanceKeys = ['sourceDigests', 'commit', 'testPlanVersion', 'regressionSetVersion', 'profileId', 'profileVersion', 'hostExecutionId', 'hostResultDigest'];
-
-function equalProvenance(actual = {}, expected = {}) {
-  return provenanceKeys.every((key) => {
-    const left = key === 'sourceDigests' ? [...(actual[key] || [])].sort() : (actual[key] ?? null);
-    const right = key === 'sourceDigests' ? [...(expected[key] || [])].sort() : (expected[key] ?? null);
-    return JSON.stringify(left) === JSON.stringify(right);
-  });
-}
 
 function digest(value) {
   return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -30,8 +22,15 @@ export function evaluateGate(facts = {}, rules = {}) {
   const evidence = facts.evidence || [];
   const readyEvidence = evidence.filter((bundle) => bundle.state === 'ready');
   const checks = [];
-  const stale = !run || !equalProvenance(run.provenance, provenance) || readyEvidence.some((bundle) => !equalProvenance(bundle.provenance, provenance));
-  checks.push(check('stale-evidence', stale ? 'failed' : 'passed', 'block', stale ? '测试运行或证据与当前输入不一致' : '执行来源与当前输入一致'));
+  const legacyIdentity = ['projectId', 'qualityTaskId'];
+  const staleFields = [...new Set([
+    ...(run ? provenanceDifferences(run.provenance, provenance, { ignoreMissing: legacyIdentity }) : []),
+    ...readyEvidence.flatMap((bundle) => provenanceDifferences(bundle.provenance, provenance, { ignoreMissing: legacyIdentity })),
+  ])];
+  const stale = !run || staleFields.length > 0;
+  const staleCheck = check('stale-evidence', stale ? 'failed' : 'passed', 'block', stale ? (staleFields.length ? `测试运行或证据与当前输入不一致：${staleFields.join('、')}` : '测试运行或证据与当前输入不一致') : '执行来源与当前输入一致');
+  if (staleFields.length) staleCheck.staleFields = staleFields;
+  checks.push(staleCheck);
   const verified = readyEvidence.filter((bundle) => bundle.integrity === 'verified' && (!run || bundle.testRunId === run.id));
   const verifiedHostEvidence = run?.resultTrust === 'controlled-host'
     ? verified.filter((bundle) => bundle.provenance?.hostExecutionId === run.provenance?.hostExecutionId && bundle.provenance?.hostResultDigest === run.provenance?.hostResultDigest)

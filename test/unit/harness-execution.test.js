@@ -74,11 +74,15 @@ test('accepts only profile capabilities and returns a normalized request', () =>
   assert.deepEqual(request.provenance, {
     projectId: 'project_host',
     qualityTaskId: 'qt_1',
+    planId: null,
+    testPlanVersion: null,
     profileId: 'profile_host',
     profileVersion: 2,
     provider: 'browser-use',
     capability: 'navigate',
     sourceDigests: ['source-a'],
+    commit: null,
+    definitionDigest: null,
   });
 });
 

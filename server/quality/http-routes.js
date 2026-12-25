@@ -2,18 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createQualityTask, getQualityTask, listQualityTasks, normalizeQualityProject } from './task.js';
 import { createAnalysisRequest, commitQualityMutation } from './analysis.js';
+import { decideQualityRisk } from './risks.js';
+import { mergeCandidateRisks } from './risk-merge.js';
 import { captureSources } from './source.js';
 import { createExecutionProfile, createExecutionProfileVersion, disableExecutionProfile } from './execution-profile.js';
 import { mapHostExecutionResult, startHostExecution, validateHostExecutionRequest } from './harness-execution.js';
 import { createTestRun } from './test-run.js';
 import { cancelRun, createRunPreview, startRun } from './test-runner.js';
-import { createTestPlanVersion, getTestPlan, reviewTestPlan } from './test-plan.js';
+import { createTestPlan, createTestPlanVersion, getTestPlan, reviewTestPlan } from './test-plan.js';
+import { normalizeTestcaseProject, updateTestCaseDefinition } from './testcase.js';
 import { ensureEvidenceIntegrity, finalizeEvidence, getEvidenceItemMetadata, resolveEvidence, verifyEvidence } from './evidence.js';
 import { compareRuns } from './run-comparison.js';
 import { saveFailureAnalysis, promoteConfirmedDefect } from './failure-analysis.js';
 import { calculateRegressionSet, createRegressionSet, excludeRegressionCase, recalculateRegressionSet } from './regression.js';
 import { enqueueArtifactCleanup, runArtifactCleanup } from './evidence-retention.js';
 import { applyGateExceptions, evaluateGate, evaluateQualityGate } from './gate.js';
+import { buildGateFacts } from './gate-facts.js';
 import { buildDeliveryReport } from './report.js';
 import { buildGateTrend } from './gate-trend.js';
 import {
@@ -321,29 +325,6 @@ async function startAndPersistHostExecution(project, normalizedRequest, adapter,
   return { execution, run };
 }
 
-function gateFacts(project, task) {
-  const runs = project.testruns || [];
-  const latestRun = runs.at(-1);
-  const profile = latestRun?.provenance?.profileId && (project.executionProfiles || []).find((item) => item.id === latestRun.provenance.profileId);
-  const plan = latestRun?.provenance?.planId && (project.testPlans || []).find((item) => item.id === latestRun.provenance.planId);
-  const regression = (project.regressionSets || []).filter((item) => item.qualityTaskId === task.id).at(-1);
-  return {
-    latestRun,
-    evidence: (project.evidenceBundles || []).filter((bundle) => bundle.testRunId === latestRun?.id),
-    risks: task.risks || [],
-    provenance: {
-      sourceDigests: (task.sources || []).map((source) => source.digest).sort(),
-      commit: task.commit ?? latestRun?.provenance?.commit ?? null,
-      testPlanVersion: plan?.version || latestRun?.provenance?.testPlanVersion || null,
-      regressionSetVersion: regression?.version || latestRun?.provenance?.regressionSetVersion || null,
-      profileId: profile?.id ?? latestRun?.provenance?.profileId ?? null,
-      profileVersion: profile?.currentVersion || latestRun?.provenance?.profileVersion || null,
-      hostExecutionId: latestRun?.provenance?.hostExecutionId ?? null,
-      hostResultDigest: latestRun?.provenance?.hostResultDigest ?? null,
-    },
-  };
-}
-
 export async function handleQualityRoutes({ req, res, url, body, store, hostAdapters, broadcast, emitProject, ok, created, accepted, fail }) {
   const parts = url.pathname.split('/').filter(Boolean);
   const m = (method) => req.method === method;
@@ -468,18 +449,12 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     if (!task) return fail(res, 404, '质量任务不存在');
     if (!onlyFields(body, ['expectedRevision', 'riskId', 'action', 'actorLabel', 'reason'])) return fail(res, 400, '包含不允许的字段');
     if (body.expectedRevision !== task.version) return revisionConflict(res, fail, '质量任务版本已变化，请重新加载');
-    if (!String(body.actorLabel || '').trim() || !['confirm', 'dismiss', 'mitigate', 'accept', 'close'].includes(body.action)) return fail(res, 400, '风险决定参数无效');
-    const updated = commitQualityMutation(c, task.id, body.expectedRevision, (target) => {
-      const risk = (target.risks || []).find((item) => item.id === body.riskId);
-      if (!risk) throw new Error('风险不存在');
-      if (body.action === 'confirm') risk.assessmentStatus = 'confirmed';
-      if (body.action === 'dismiss') risk.assessmentStatus = 'dismissed';
-      if (body.action === 'mitigate') risk.dispositionStatus = 'mitigated';
-      if (body.action === 'accept') risk.dispositionStatus = 'accepted';
-      if (body.action === 'close') risk.dispositionStatus = 'closed';
-      target.decisions.push({ riskId: risk.id, action: body.action, actorLabel: String(body.actorLabel).trim(), reason: String(body.reason || ''), createdAt: store.now() });
-    }, { action: 'risk-decide', source: 'http', actorLabel: String(body.actorLabel).trim() });
-    if (!updated) return revisionConflict(res, fail, '质量任务版本已变化，请重新加载');
+    let updated;
+    try { updated = decideQualityRisk(c, task.id, body, { source: 'http' }); }
+    catch (error) {
+      const status = error.code === 'QUALITY_REVISION_CONFLICT' ? 409 : error.code === 'QUALITY_RISK_NOT_FOUND' ? 404 : 400;
+      return fail(res, status, error.message, error.code);
+    }
     emitProject(c.id);
     return ok(res, { task: updated });
   }
@@ -493,10 +468,11 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     const sourceDigests = Array.isArray(body.sourceDigests) ? [...body.sourceDigests].sort() : [];
     const currentDigests = (task.sources || []).map((source) => source.digest).sort();
     if (!String(body.actorLabel || '').trim() || sourceDigests.join('|') !== currentDigests.join('|')) return fail(res, 400, '手工分析需要确认人和当前来源摘要');
+    if (['acceptanceCriteria', 'risks', 'testScope'].some((field) => body[field] !== undefined && !Array.isArray(body[field]))) return fail(res, 400, '分析字段必须是数组');
     const updated = commitQualityMutation(c, task.id, body.expectedRevision, (target) => {
-      target.acceptanceCriteria = Array.isArray(body.acceptanceCriteria) ? body.acceptanceCriteria : [];
-      target.risks = Array.isArray(body.risks) ? body.risks : [];
-      target.testScope = Array.isArray(body.testScope) ? body.testScope : [];
+      if (Array.isArray(body.acceptanceCriteria)) target.acceptanceCriteria = body.acceptanceCriteria;
+      if (Array.isArray(body.risks)) target.risks = mergeCandidateRisks(target.risks || [], body.risks, { allowDecisions: true });
+      if (Array.isArray(body.testScope)) target.testScope = body.testScope;
       target.analysisOrigin = 'manual'; target.analysisRuns ||= [];
       target.analysisRuns.push({ actorLabel: String(body.actorLabel).trim(), dshSessionId: '', at: store.now(), origin: 'manual', sourceDigests });
     }, { action: 'manual-analysis-save', source: 'http', actorLabel: String(body.actorLabel).trim() });
@@ -641,6 +617,74 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     catch (error) { return fail(res, 400, error.message); }
   }
 
+  if (parts[1] === 'projects' && parts[2] && parts[3] === 'test-plans' && !parts[4] && m('POST')) {
+    const c = store.getProject(parts[2]);
+    if (!c) return fail(res, 404, '项目不存在');
+    if (!onlyFields(body, ['qualityTaskId', 'testcaseIds'])) return fail(res, 400, '包含不允许的字段');
+    if (typeof body.qualityTaskId !== 'string' || !body.qualityTaskId.trim()) return fail(res, 400, 'qualityTaskId 无效');
+    if (!Array.isArray(body.testcaseIds) || !body.testcaseIds.length || body.testcaseIds.some((id) => typeof id !== 'string' || !id.trim())) {
+      return fail(res, 400, 'testcaseIds 必须是非空字符串数组');
+    }
+    normalizeQualityProject(c);
+    const task = getQualityTask(c, body.qualityTaskId);
+    if (!task) return fail(res, 404, '质量任务不存在');
+    if (body.testcaseIds.some((id) => !(c.testcases || []).some((testcase) => testcase.id === id))) return fail(res, 404, '用例不存在');
+    try {
+      normalizeTestcaseProject(c);
+      const plan = createTestPlan(c, body.qualityTaskId, body.testcaseIds);
+      const createdAt = store.now();
+      c.qualityAudit.push({
+        id: store.uid('audit'),
+        entityType: 'test-plan',
+        entityId: plan.id,
+        taskId: task.id,
+        action: 'test-plan-create',
+        source: 'http',
+        actorLabel: '',
+        dshSessionId: '',
+        fromRevision: 0,
+        toRevision: plan.version,
+        result: 'success',
+        errorCode: '',
+        createdAt,
+        at: createdAt,
+      });
+      store.touch(c);
+      store.persist();
+      broadcast('quality.test-plan.updated', { projectId: c.id, entityId: plan.id, qualityTaskId: task.id, revision: plan.version, updatedAt: createdAt });
+      emitProject(c.id);
+      return created(res, { plan });
+    } catch (error) {
+      return fail(res, error.code === 'QUALITY_TEST_PLAN_EXISTS' ? 409 : 400, error.message, error.code);
+    }
+  }
+
+  if (parts[1] === 'projects' && parts[2] && parts[3] === 'testcases' && parts[4] && !parts[5] && m('PATCH')) {
+    const c = store.getProject(parts[2]);
+    if (!c) return fail(res, 404, '项目不存在');
+    normalizeTestcaseProject(c);
+    const beforeRevision = c.testcases?.find((testcase) => testcase.id === parts[4])?.definitionRevision;
+    try {
+      const testcase = updateTestCaseDefinition(c, parts[4], body || {}, { source: 'http' });
+      if (testcase.definitionRevision !== beforeRevision) {
+        store.touch(c);
+        store.persist();
+        broadcast('quality.testcase.updated', {
+          projectId: c.id,
+          entityId: testcase.id,
+          revision: testcase.definitionRevision,
+          updatedAt: testcase.updatedAt,
+        });
+        emitProject(c.id);
+      }
+      return ok(res, { testcase });
+    } catch (error) {
+      if (error.code === 'QUALITY_TESTCASE_NOT_FOUND') return fail(res, 404, error.message, error.code);
+      if (error.code === 'QUALITY_REVISION_CONFLICT') return revisionConflict(res, fail, error.message);
+      return fail(res, 400, error.message, error.code);
+    }
+  }
+
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'test-plans' && parts[4] && parts[5] === 'review' && m('POST')) {
     const c = store.getProject(parts[2]);
     const plan = c && getTestPlan(c, parts[4]);
@@ -658,7 +702,7 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     if (!onlyFields(body, ['expectedRevision', 'testcaseIds'])) return fail(res, 400, '包含不允许的字段');
     if (body.expectedRevision !== plan.version) return revisionConflict(res, fail, '测试计划版本已变化，请重新加载');
     try { const version = createTestPlanVersion(c, plan.id, body); store.touch(c); store.persist(); return created(res, { plan: version }); }
-    catch (error) { return fail(res, 400, error.message); }
+    catch (error) { return fail(res, String(error.code || '').startsWith('QUALITY_TEST_PLAN_') ? 409 : 400, error.message, error.code); }
   }
 
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'test-plans' && parts[4] && parts[5] === 'runs' && m('POST')) {
@@ -845,7 +889,7 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     if (!task) return fail(res, 404, '质量任务不存在');
     if (!onlyFields(body, [])) return fail(res, 400, '包含不允许的字段');
     await refreshEvidence(c);
-    const result = evaluateGate(gateFacts(c, task), { version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
+    const result = evaluateGate(buildGateFacts(c, task), { version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
     const gate = { id: store.uid('gate'), kind: 'computed', revision: 1, qualityTaskId: task.id, ...result, exceptions: [], calculatedAt: store.now() };
     c.gates.push(gate); store.touch(c); store.persist();
     broadcast('quality.gate.updated', { projectId: c.id, entityId: gate.id, revision: gate.revision, updatedAt: gate.calculatedAt });

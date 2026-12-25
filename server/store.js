@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DATA_PATH, CONV_DIR, DATA_DIR } from './config.js';
 import { migrateDb } from './migrations.js';
 import { normalizeGate } from './quality/gate.js';
+import { normalizeTestcaseProject } from './quality/testcase.js';
 
 const DEFAULT_ASSISTANT = Object.freeze({
   enabled: true,
@@ -46,6 +47,7 @@ function normalizeProject(p) {
   p.events ||= [];
   p.milestones ||= [];
   p.testcases ||= [];
+  normalizeTestcaseProject(p);
   p.requirements ||= [];
   p.defects ||= [];
   p.reports ||= [];

@@ -24,3 +24,56 @@ test('links planned cases to one quality task and versions reviewed plans', () =
   assert.equal(next.status, 'draft');
   assert.throws(() => reviewTestPlan(project, plan.id, '再次评审'), /superseded|当前版本|已废弃/);
 });
+
+test('allows one initial plan per quality task', () => {
+  const project = makeProject();
+  const task = makeQualityTask({ projectId: project.id });
+  const testcase = makeTestCase();
+  project.qualityTasks.push(task);
+  project.testcases.push(testcase);
+
+  const plan = createTestPlan(project, task.id, [testcase.id]);
+  assert.equal(plan.version, 1);
+  assert.throws(
+    () => createTestPlan(project, task.id, [testcase.id]),
+    (error) => error.code === 'QUALITY_TEST_PLAN_EXISTS' && /已有测试计划/.test(error.message),
+  );
+  assert.equal(project.testPlans.length, 1);
+  assert.deepEqual(testcase.planIds, [plan.id]);
+});
+
+test('derives a new plan version only from the single active version', () => {
+  const project = makeProject();
+  const task = makeQualityTask({ projectId: project.id });
+  const testcase = makeTestCase();
+  project.qualityTasks.push(task);
+  project.testcases.push(testcase);
+  const first = createTestPlan(project, task.id, [testcase.id]);
+  const second = createTestPlanVersion(project, first.id, { testcaseIds: [testcase.id] });
+
+  assert.equal(second.version, 2);
+  assert.equal(second.status, 'draft');
+  assert.equal(first.supersededBy, second.id);
+  assert.throws(
+    () => createTestPlanVersion(project, first.id, { testcaseIds: [testcase.id] }),
+    (error) => error.code === 'QUALITY_TEST_PLAN_SUPERSEDED' && /当前版本/.test(error.message),
+  );
+  assert.deepEqual(project.testPlans.map((plan) => plan.version), [1, 2]);
+});
+
+test('reports duplicate active plan versions instead of deriving another version', () => {
+  const project = makeProject();
+  const task = makeQualityTask({ projectId: project.id });
+  const testcase = makeTestCase();
+  project.qualityTasks.push(task);
+  project.testcases.push(testcase);
+  const first = createTestPlan(project, task.id, [testcase.id]);
+  const second = createTestPlanVersion(project, first.id, { testcaseIds: [testcase.id] });
+  project.testPlans.push({ ...structuredClone(second), id: 'plan_duplicate_v2' });
+
+  assert.throws(
+    () => createTestPlanVersion(project, second.id, { testcaseIds: [testcase.id] }),
+    (error) => error.code === 'QUALITY_TEST_PLAN_CONFLICT' && /重复|冲突/.test(error.message),
+  );
+  assert.equal(project.testPlans.some((plan) => plan.version === 3), false);
+});

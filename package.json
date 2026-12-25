@@ -32,6 +32,7 @@
   "scripts": {
     "start": "node server/cli.js",
     "dev": "node --watch server/cli.js",
+    "check:syntax": "node scripts/check-syntax.js",
     "test:unit": "node scripts/run-unit-tests.js",
     "test:e2e": "playwright test --config=test/playwright.config.js",
     "test:host-smoke": "playwright test --config=test/playwright.host.config.js",
@@ -61,6 +62,8 @@
     "preset",
     "cordis.patch.yml",
     "icon.svg",
+    "assets",
+    "docs/diagram",
     "README.md",
     "README_EN.md",
     "docs/quality-workbench/user-guide-en.md",

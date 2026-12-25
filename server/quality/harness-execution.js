@@ -8,6 +8,10 @@ import {
   isHostProvider,
   normalizeHostExecutionProfile,
 } from './execution-profile.js';
+import { PROVENANCE_FIELDS as CANONICAL_PROVENANCE_FIELDS, normalizeProvenance } from './provenance.js';
+import { currentWorkspaceCommit } from './workspace.js';
+import { getCurrentTestPlan } from './test-plan.js';
+import { testcaseDefinitionDigest } from './testcase.js';
 
 const HOST_STATUSES = new Set(['queued', 'running', 'passed', 'failed', 'cancelled', 'timed_out', 'provider_error', 'blocked', 'not_run']);
 const REQUEST_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId'];
@@ -19,7 +23,7 @@ const MAX_TARGET_LENGTH = 4096;
 const MAX_SUMMARY_LENGTH = 512;
 const MAX_ID_LENGTH = 256;
 const MIN_TIMEOUT_MS = 1000;
-const PROVENANCE_FIELDS = new Set(['projectId', 'qualityTaskId', 'profileId', 'profileVersion', 'provider', 'capability', 'sourceDigests', 'testPlanVersion', 'commit', 'hostResultDigest']);
+const PROVENANCE_FIELDS = new Set(CANONICAL_PROVENANCE_FIELDS);
 const HOST_INTERRUPTION_ERROR_CODE = 'host_process_interrupted';
 const HOST_INTERRUPTION_SUMMARY = 'Host execution 在服务重启时中断';
 
@@ -156,15 +160,23 @@ function normalizeAttemptGroupId(value) {
 }
 
 function requestProvenance(project, task, profile, profileVersion, provider, capability) {
-  return {
+  const plan = getCurrentTestPlan(project, task.id);
+  const selectedTestcases = (plan?.testcaseIds || [])
+    .map((id) => (project.testcases || []).find((testcase) => testcase.id === id))
+    .filter(Boolean);
+  return normalizeProvenance({
     projectId: project.id,
     qualityTaskId: task.id,
+    planId: plan?.id ?? null,
+    testPlanVersion: plan?.version ?? null,
     profileId: profile.id,
     profileVersion: profileVersion.version,
     provider,
     capability,
     sourceDigests: normalizeSourceDigests(task),
-  };
+    commit: currentWorkspaceCommit(project),
+    definitionDigest: plan ? testcaseDefinitionDigest(selectedTestcases) : null,
+  });
 }
 
 export function validateHostExecutionRequest(project, qualityTaskId, input = {}) {
@@ -399,7 +411,7 @@ function normalizedProvenance(hostExecution, resultDigest) {
   if (hostExecution?.capability !== undefined) provenance.capability = hostExecution.capability;
   if (hostExecution?.resultDigest || resultDigest) provenance.hostResultDigest = hostExecution.resultDigest || resultDigest;
   provenance.hostExecutionId = boundedId(hostExecution.id, 'hostExecutionId');
-  return provenance;
+  return normalizeProvenance(provenance);
 }
 
 function baseHostExecution(project, normalizedRequest, adapterId) {

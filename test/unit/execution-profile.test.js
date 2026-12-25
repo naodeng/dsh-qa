@@ -6,7 +6,7 @@ import path from 'node:path';
 import { makeProject } from '../helpers/quality-fixtures.js';
 import * as executionProfiles from '../../server/quality/execution-profile.js';
 
-const { createExecutionProfile, createExecutionProfileVersion, resolveExecutionCommand } = executionProfiles;
+const { createExecutionProfile, createExecutionProfileVersion, resolveExecutionCommand, resolveExecutionTargets } = executionProfiles;
 
 test('validates execution profiles and keeps immutable versions', () => {
   const workspacePath = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-profile-'));
@@ -124,4 +124,44 @@ test('does not expose nested host profile aliases across snapshots or version re
   version2.artifactPolicy.trace = false;
   assert.deepEqual(profile.versions[1].targetPolicy.mcpTargets, [{ serverId: 'server_1', toolNames: ['inspect'] }]);
   assert.deepEqual(profile.versions[1].artifactPolicy, { logs: true, screenshots: false, trace: true });
+});
+
+test('resolves each selected testcase target from the profile cwd and reports gaps', () => {
+  const workspacePath = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-targets-'));
+  try {
+    fs.mkdirSync(path.join(workspacePath, 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(workspacePath, 'sub', 'pass.test.mjs'), '');
+    fs.writeFileSync(path.join(workspacePath, 'other.test.mjs'), '');
+    const project = makeProject({
+      workspacePath,
+      testcases: [
+        { id: 'tc_bound', title: '有目标', target: 'pass.test.mjs' },
+        { id: 'tc_unbound', title: '无目标' },
+        { id: 'tc_missing_file', title: '文件缺失', target: 'missing.test.mjs' },
+        { id: 'tc_parent', title: '父目录目标', target: '../other.test.mjs' },
+      ],
+    });
+    const profile = createExecutionProfile(project, {
+      name: 'sub cwd', executor: 'node-test', cwdRelative: 'sub', targetFiles: ['pass.test.mjs'], networkIntent: 'none',
+    });
+    const current = executionProfiles.currentExecutionProfileVersion(profile);
+    const resolved = resolveExecutionTargets(project, current, ['tc_bound', 'tc_unbound', 'tc_missing_file', 'tc_parent']);
+
+    assert.equal(resolved.cwd, path.join(workspacePath, 'sub'));
+    assert.deepEqual(resolved.cases.map(({ testcaseId, status, target }) => ({ testcaseId, status, target })), [
+      { testcaseId: 'tc_bound', status: 'bound', target: 'pass.test.mjs' },
+      { testcaseId: 'tc_unbound', status: 'missing-target', target: null },
+      { testcaseId: 'tc_missing_file', status: 'missing-file', target: 'missing.test.mjs' },
+      { testcaseId: 'tc_parent', status: 'bound', target: '../other.test.mjs' },
+    ]);
+    assert.deepEqual(resolved.missingTestcaseIds, ['tc_unbound', 'tc_missing_file']);
+    assert.equal(resolved.runnable, false);
+    assert.deepEqual(resolved.argv, []);
+    assert.throws(() => resolveExecutionCommand(project, current, ['tc_bound', 'tc_unbound']), /未绑定|目标/);
+    assert.deepEqual(resolveExecutionCommand(project, current, ['tc_bound', 'tc_parent']), [
+      process.execPath, '--test', 'pass.test.mjs', '../other.test.mjs',
+    ]);
+  } finally {
+    fs.rmSync(workspacePath, { recursive: true, force: true });
+  }
 });

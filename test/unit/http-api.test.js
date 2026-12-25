@@ -360,7 +360,15 @@ test('computed gate API persists evaluations, protects revisions, and projects r
   const staging = path.join(dataDir, 'artifacts', projectId, 'run_gate_api.staging');
   fs.mkdirSync(staging, { recursive: true });
   fs.writeFileSync(path.join(staging, 'process.log'), 'passed');
-  project.testruns.push({ id: 'run_gate_api', projectId, revision: 1, status: 'passed', resultTrust: 'controlled-local', provenance: {}, artifactDir: staging });
+  project.testruns.push({
+    id: 'run_gate_api',
+    projectId,
+    revision: 1,
+    status: 'passed',
+    resultTrust: 'controlled-local',
+    provenance: { projectId, qualityTaskId: task.id, sourceDigests: [], commit: null },
+    artifactDir: staging,
+  });
   const evidenceResponse = await fetch(`${base}/api/projects/${projectId}/test-runs/run_gate_api/evidence/finalize`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRunRevision: 1 }) });
   assert.equal(evidenceResponse.status, 201);
   const evaluated = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gates/evaluate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
@@ -396,6 +404,79 @@ test('computed gate blocks a tampered evidence bundle and records its failed int
   const listed = await (await fetch(`${base}/api/projects/${projectId}/evidence`)).json();
   assert.equal(listed.evidence[0].state, 'integrity-failed');
   assert.equal(listed.evidence[0].integrity, 'failed');
+});
+
+test('computed gate isolates task runs and ignores foreign or unattributed results', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '双任务门禁隔离 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const taskA = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '任务 A' }),
+  })).json()).task;
+  const taskB = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '任务 B' }),
+  })).json()).task;
+  const project = store.getProject(projectId);
+  const planB = { id: 'plan_gate_isolation_b', qualityTaskId: taskB.id, version: 1, testcaseIds: [], status: 'reviewed' };
+  project.testPlans.push(planB);
+  const staging = path.join(dataDir, 'artifacts', projectId, 'run_gate_isolation_b.staging');
+  fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, 'process.log'), 'passed');
+  project.testruns.push({
+    id: 'run_gate_isolation_b',
+    projectId,
+    revision: 1,
+    status: 'passed',
+    resultTrust: 'controlled-local',
+    provenance: {
+      projectId,
+      qualityTaskId: taskB.id,
+      planId: planB.id,
+      testPlanVersion: 1,
+      sourceDigests: [],
+      commit: null,
+    },
+    artifactDir: staging,
+  });
+  const finalized = await fetch(`${base}/api/projects/${projectId}/test-runs/run_gate_isolation_b/evidence/finalize`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRunRevision: 1 }),
+  });
+  assert.equal(finalized.status, 201);
+
+  const gateFor = async (task) => {
+    const response = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/gates/evaluate`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+    });
+    assert.equal(response.status, 201);
+    return (await response.json()).gate;
+  };
+
+  assert.equal((await gateFor(taskA)).verdict, 'BLOCK');
+  assert.equal((await gateFor(taskB)).verdict, 'PASS');
+
+  project.testruns.push({
+    id: 'run_gate_isolation_a_failed',
+    projectId,
+    revision: 1,
+    status: 'failed',
+    resultTrust: 'controlled-local',
+    provenance: { projectId, qualityTaskId: taskA.id, sourceDigests: [], commit: null },
+  });
+  assert.equal((await gateFor(taskB)).verdict, 'PASS');
+  assert.equal((await gateFor(taskA)).verdict, 'BLOCK');
+
+  project.testruns.push({
+    id: 'run_gate_isolation_unattributed',
+    projectId,
+    revision: 1,
+    status: 'passed',
+    resultTrust: 'controlled-local',
+    provenance: {},
+  });
+  assert.equal((await gateFor(taskA)).verdict, 'BLOCK');
+  assert.equal((await gateFor(taskB)).verdict, 'PASS');
 });
 
 test('quality task API rejects six 1 MiB sources above the project capture limit', async () => {
@@ -486,6 +567,47 @@ test('manual analysis rejects host fields and records manual origin', async () =
     body: JSON.stringify({ expectedRevision: saved.version, actorLabel: '张测试', sourceDigests: [], risks: [], ignored: true }),
   });
   assert.equal(unknownField.status, 400);
+});
+
+test('reanalysis cannot overwrite a confirmed critical risk through HTTP', async () => {
+  const project = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '人工风险保护 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = project.project.id;
+  const task = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '支付扣款风险' }),
+  })).json()).task;
+  const originalRisk = {
+    id: 'risk_manual_critical',
+    title: '重复请求可能重复扣款',
+    severity: 'critical',
+    assessmentStatus: 'candidate',
+    dispositionStatus: 'open',
+    owner: '支付组',
+  };
+  store.getProject(projectId).qualityTasks[0].risks.push(structuredClone(originalRisk));
+
+  const decided = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/decisions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 1, riskId: originalRisk.id, action: 'confirm', actorLabel: '张测试' }),
+  });
+  assert.equal(decided.status, 200);
+  assert.equal((await decided.json()).task.risks[0].assessmentStatus, 'confirmed');
+
+  const reanalysis = await fetch(`${base}/api/projects/${projectId}/quality-tasks/${task.id}/manual-analyses`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      expectedRevision: 2,
+      actorLabel: '张测试',
+      sourceDigests: [],
+      risks: [{ ...originalRisk, title: 'AI 降级标题', severity: 'low', assessmentStatus: 'dismissed', dispositionStatus: 'closed' }],
+    }),
+  });
+  assert.equal(reanalysis.status, 201);
+  const updated = (await reanalysis.json()).task;
+  assert.deepEqual(updated.risks[0], { ...originalRisk, assessmentStatus: 'confirmed' });
+  assert.equal(updated.version, 3);
 });
 
 test('execution API creates profiles and returns a run preview', async () => {
@@ -580,6 +702,110 @@ test('plan API reviews versions and cancels a queued run', async () => {
   const next = await fetch(`${base}/api/projects/${projectId}/test-plans/plan_api_review/versions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: 1, testcaseIds: ['tc_plan_api'] }) });
   assert.equal(next.status, 201);
   assert.equal((await next.json()).plan.version, 2);
+  const staleSource = await fetch(`${base}/api/projects/${projectId}/test-plans/plan_api_review/versions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: 1, testcaseIds: ['tc_plan_api'] }) });
+  assert.equal(staleSource.status, 409);
+  assert.equal((await staleSource.json()).code, 'QUALITY_TEST_PLAN_SUPERSEDED');
+  assert.equal(current.testPlans.filter((plan) => plan.version === 2).length, 1);
+});
+
+test('testcase PATCH updates only definition fields with optimistic concurrency', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '用例正文 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const project = store.getProject(projectId);
+  project.testcases.push({ id: 'tc_patch_api', title: '旧标题', priority: 'P2', preconditions: '已登录', steps: '旧步骤', expected: '旧预期', planIds: [] });
+  const endpoint = `${base}/api/projects/${projectId}/testcases/tc_patch_api`;
+  const patch = (payload) => fetch(endpoint, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+
+  const updatedResponse = await patch({ expectedRevision: 1, actorLabel: 'QA Agent', title: '支付失败后重试', expected: '最终成功' });
+  assert.equal(updatedResponse.status, 200);
+  const updated = (await updatedResponse.json()).testcase;
+  assert.equal(updated.definitionRevision, 2);
+  assert.equal(updated.title, '支付失败后重试');
+  assert.equal(updated.preconditions, '已登录');
+  assert.equal(updated.steps, '旧步骤');
+  assert.equal(updated.definitionHistory.length, 1);
+  assert.deepEqual(updated.definitionHistory[0].changedFields, {
+    title: { from: '旧标题', to: '支付失败后重试' },
+    expected: { from: '旧预期', to: '最终成功' },
+  });
+  assert.deepEqual(updated.definitionHistory[0].actorLabel, 'QA Agent');
+  assert.deepEqual(updated.definitionHistory[0].source, 'http');
+
+  const unchangedResponse = await patch({ expectedRevision: 2, title: '支付失败后重试', expected: '最终成功' });
+  assert.equal(unchangedResponse.status, 200);
+  const unchanged = (await unchangedResponse.json()).testcase;
+  assert.equal(unchanged.definitionRevision, 2);
+  assert.equal(unchanged.definitionHistory.length, 1);
+
+  for (const payload of [
+    { expectedRevision: 2 },
+    { expectedRevision: 2, title: '' },
+    { expectedRevision: 2, priority: 'P9' },
+    { expectedRevision: 2, steps: 3 },
+    { expectedRevision: 2, title: '新标题', unknown: true },
+  ]) {
+    assert.equal((await patch(payload)).status, 400);
+  }
+  const staleResponse = await patch({ expectedRevision: 1, title: '过期覆盖' });
+  assert.equal(staleResponse.status, 409);
+  assert.equal((await staleResponse.json()).code, 'QUALITY_REVISION_CONFLICT');
+  assert.equal(project.testcases[0].definitionRevision, 2);
+  assert.equal(project.testcases[0].definitionHistory.length, 1);
+  assert.equal((await fetch(`${base}/api/projects/${projectId}/testcases/missing`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: 1, title: 'x' }),
+  })).status, 404);
+});
+
+test('test plan API creates one initial draft for a quality task', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '初始计划 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const task = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '初始计划任务' }),
+  })).json()).task;
+  const project = store.getProject(projectId);
+  project.testcases.push(
+    { id: 'tc_plan_initial_1', title: '用例一', target: 'test/fixtures/runner/pass.fixture.mjs', planIds: [] },
+    { id: 'tc_plan_initial_2', title: '用例二', target: 'test/fixtures/runner/pass.fixture.mjs', planIds: [] },
+  );
+  const endpoint = `${base}/api/projects/${projectId}/test-plans`;
+  const createPlan = (payload) => fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+
+  for (const payload of [
+    { qualityTaskId: task.id, testcaseIds: [] },
+    { qualityTaskId: task.id, testcaseIds: 'tc_plan_initial_1' },
+    { qualityTaskId: task.id, testcaseIds: ['tc_plan_initial_1', 2] },
+    { qualityTaskId: task.id, testcaseIds: [''] },
+    { qualityTaskId: task.id, testcaseIds: ['tc_plan_initial_1'], profileId: 'forged' },
+    { qualityTaskId: 7, testcaseIds: ['tc_plan_initial_1'] },
+  ]) {
+    assert.equal((await createPlan(payload)).status, 400);
+  }
+  assert.equal((await createPlan({ qualityTaskId: 'qt_missing', testcaseIds: ['tc_plan_initial_1'] })).status, 404);
+  assert.equal((await createPlan({ qualityTaskId: task.id, testcaseIds: ['tc_missing'] })).status, 404);
+
+  const createdResponse = await createPlan({ qualityTaskId: task.id, testcaseIds: ['tc_plan_initial_1', 'tc_plan_initial_2', 'tc_plan_initial_1'] });
+  assert.equal(createdResponse.status, 201);
+  const plan = (await createdResponse.json()).plan;
+  assert.deepEqual(
+    { qualityTaskId: plan.qualityTaskId, version: plan.version, status: plan.status, testcaseIds: plan.testcaseIds },
+    { qualityTaskId: task.id, version: 1, status: 'draft', testcaseIds: ['tc_plan_initial_1', 'tc_plan_initial_2'] },
+  );
+  assert.equal('reviewedBy' in plan, false);
+  assert.equal('profileId' in plan, false);
+  assert.ok(project.qualityAudit.some((entry) => entry.entityType === 'test-plan' && entry.entityId === plan.id && entry.action === 'test-plan-create'));
+  assert.ok(events.some((event) => event.type === 'quality.test-plan.updated' && event.payload.projectId === projectId && event.payload.entityId === plan.id));
+  assert.deepEqual(project.testcases.find((testcase) => testcase.id === 'tc_plan_initial_1').planIds, [plan.id]);
+
+  const duplicate = await createPlan({ qualityTaskId: task.id, testcaseIds: ['tc_plan_initial_2'] });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).code, 'QUALITY_TEST_PLAN_EXISTS');
+  assert.equal(project.testPlans.filter((item) => item.qualityTaskId === task.id).length, 1);
 });
 
 test('run cancellation requires the current revision and returns a stable conflict code', async () => {
