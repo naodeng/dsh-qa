@@ -1,6 +1,7 @@
 // 看板定义与卡片投影（QA 流水线）
 import { buildActionQueue, toLegacyReminders } from './action-queue.js';
 import { isSampleProject } from './seed.js';
+import { projectClosureSummary } from './quality/closure.js';
 
 export const KANBAN_COLUMNS = [
   { id: 'intake',    title: '需求分析', titleEn: 'Requirements', color: '#64748b', hint: '需求梳理 · 范围确认' },
@@ -25,6 +26,7 @@ function startOfDay(d) { d.setHours(0, 0, 0, 0); return d; }
 
 export function projectCard(p) {
   const msStats = p.milestones.map(milestoneState);
+  const closure = projectClosureSummary(p);
   return {
     id: p.id,
     kind: p.kind,
@@ -40,6 +42,9 @@ export function projectCard(p) {
     members: p.members.map((m) => ({ name: m.name, role: m.role })),
     summary: p.summary,
     status: p.status,
+    closureMode: closure?.mode ?? null,
+    closureOutcome: closure?.outcome ?? null,
+    closureVerified: closure?.verified === true,
     assistant: p.assistant || { enabled: true, mode: 'full', autoExtract: true, reminders: 'all' },
     workspacePath: p.workspacePath || '',
     counts: {

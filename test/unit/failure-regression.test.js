@@ -72,7 +72,9 @@ test('calculated regression set records stable input digest, cases, status, and 
   assert.deepEqual(first, second);
   assert.equal(first.inputDigest, 'sha256:change-1');
   assert.equal(first.status, 'calculated');
-  assert.deepEqual(first.cases, [{ testCaseId: 'tc-1', included: true }]);
+  assert.deepEqual(first.cases, [{ testCaseId: 'tc-1', included: true, reasons: ['fallback:insufficient-basis'] }]);
+  assert.equal(first.selection.mode, 'full-fallback');
+  assert.equal(first.selection.fallbackReason, 'insufficient-basis');
   assert.deepEqual(first.reasonRefs, ['change:sha256:change-1', 'defect:def-1', 'requirement:req-1', 'requirement:req-2', 'risk:risk-1']);
   assert.deepEqual(first.references, { requirementIds: ['req-1', 'req-2'], defectIds: ['def-1'] });
 
@@ -82,6 +84,46 @@ test('calculated regression set records stable input digest, cases, status, and 
   assert.equal(recalculated.version, 2);
   assert.equal(recalculated.inputDigest, 'sha256:change-2');
   assert.equal(recalculated.status, 'calculated');
+});
+
+test('calculated regression selects explainable subsets from requirements, risks, defects, and failed history', () => {
+  const project = makeProject({
+    requirements: [{ id: 'req-1', title: '支付重试', links: [{ testcaseId: 'tc-req' }, { testcaseId: 'tc-risk' }] }],
+    defects: [
+      { id: 'def-1', status: 'open', testcaseId: 'tc-def' },
+      { id: 'def-closed', status: 'closed', testcaseId: 'tc-closed-def' },
+    ],
+    qualityTasks: [{
+      id: 'task-explain',
+      risks: [{ id: 'risk-1', title: '重复扣款' }, { id: 'risk-2', title: '验签绕过' }],
+    }],
+    testcases: [
+      { id: 'tc-req', title: '需求关联' },
+      { id: 'tc-risk', title: '风险关联', sourceRiskIds: ['risk-2'] },
+      { id: 'tc-def', title: '缺陷关联' },
+      { id: 'tc-failed', title: '历史失败' },
+      { id: 'tc-unrelated', title: '无依据' },
+    ],
+    testPlans: [{ id: 'plan-failed', qualityTaskId: 'task-explain', testcaseIds: ['tc-failed'], version: 1, status: 'reviewed' }],
+    testruns: [{ id: 'run-failed', status: 'failed', provenance: { qualityTaskId: 'task-explain', planId: 'plan-failed' } }],
+  });
+
+  const set = calculateRegressionSet(project, 'task-explain', 'change-1');
+  assert.deepEqual(set.testCaseIds, ['tc-def', 'tc-failed', 'tc-req', 'tc-risk']);
+  assert.deepEqual(set.selection.unselectedTestcaseIds, ['tc-unrelated']);
+  assert.equal(set.selection.mode, 'targeted');
+  const reasons = Object.fromEntries(set.cases.map((item) => [item.testCaseId, item.reasons]));
+  assert.deepEqual(reasons['tc-req'], ['requirement:req-1']);
+  assert.deepEqual(reasons['tc-risk'], ['requirement:req-1', 'risk:risk-2']);
+  assert.deepEqual(reasons['tc-def'], ['defect:def-1']);
+  assert.deepEqual(reasons['tc-failed'], ['history-failure:run-failed']);
+  assert.deepEqual(set.selection.basis.failedRunIds, ['run-failed']);
+
+  const noBasis = makeProject({ testcases: [{ id: 'tc-a' }, { id: 'tc-b' }] });
+  const fallback = calculateRegressionSet(noBasis, (noBasis.qualityTasks = [{ id: 'task-empty', risks: [] }])[0].id);
+  assert.deepEqual(fallback.testCaseIds, ['tc-a', 'tc-b']);
+  assert.equal(fallback.selection.mode, 'full-fallback');
+  assert.deepEqual(fallback.cases.map((item) => item.reasons), [['fallback:insufficient-basis'], ['fallback:insufficient-basis']]);
 });
 
 test('calculated regression set requires an existing quality task', () => {

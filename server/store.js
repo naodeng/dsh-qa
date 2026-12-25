@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DATA_PATH, CONV_DIR, DATA_DIR } from './config.js';
 import { migrateDb } from './migrations.js';
 import { normalizeGate } from './quality/gate.js';
+import { normalizeTestcaseProject } from './quality/testcase.js';
 
 const DEFAULT_ASSISTANT = Object.freeze({
   enabled: true,
@@ -46,6 +47,7 @@ function normalizeProject(p) {
   p.events ||= [];
   p.milestones ||= [];
   p.testcases ||= [];
+  normalizeTestcaseProject(p);
   p.requirements ||= [];
   p.defects ||= [];
   p.reports ||= [];
@@ -64,6 +66,7 @@ function normalizeProject(p) {
   p.evidenceBundles ||= [];
   p.failureAnalyses ||= [];
   p.regressionSets ||= [];
+  p.manualExecutions ||= [];
   p.hostExecutions = Array.isArray(p.hostExecutions) ? p.hostExecutions : [];
   p.artifactCleanupJobs ||= [];
   return p;
@@ -137,6 +140,7 @@ export function createProject(fields = {}) {
     evidenceBundles: [],
     failureAnalyses: [],
     regressionSets: [],
+    manualExecutions: [],
     hostExecutions: [],
     artifactCleanupJobs: [],
     aiActive: false,
@@ -251,7 +255,9 @@ export function addFeed(entry) {
   return entry;
 }
 
-// ---------- 会话 ----------
+// ---------- 旧会话文件 ----------
+// 独立对话 API 已退役（相关路由返回 410）；保留读写辅助函数仅用于读取既有本地文件，
+// 新会话、模型和附件统一由 DSH 原生通道管理，不应把这里重新接回产品入口。
 export function loadConv(projectId) {
   try {
     return JSON.parse(fs.readFileSync(path.join(CONV_DIR, projectId + '.json'), 'utf8'));

@@ -156,6 +156,7 @@ function createContext({ failOnInject } = {}) {
   const registrations = [];
   const disposed = [];
   const effects = [];
+  const panelSelections = [];
   const ctx = {
     slots: {
       inject(name, callback) {
@@ -175,9 +176,9 @@ function createContext({ failOnInject } = {}) {
     effect(effect) {
       effects.push(effect());
     },
-    layout: { selectPanel() {} },
+    layout: { selectPanel(key) { panelSelections.push(key); } },
   };
-  return { ctx, registrations, disposed, effects };
+  return { ctx, registrations, disposed, effects, panelSelections };
 }
 
 test('raw client bundle exposes the same semantic Panel identity', () => {
@@ -274,12 +275,12 @@ test('raw client main renderer closes opened popouts on unmount', () => {
 
 function renderMainPanel(runtimeOptions = {}) {
   const loaded = loadClientRuntime(runtimeOptions);
-  const { ctx, registrations } = createContext();
+  const { ctx, registrations, panelSelections } = createContext();
   loaded.runtime.registerDshQaPanel(ctx, loaded.runtime.createDshQaPanelDefinition({ icon: 'qa-icon' }));
   const mainRegistration = registrations.find((entry) => entry.options?.name === 'main');
   const tree = mainRegistration.component();
   const popout = findRenderedElement(tree, (node) => node.props?.['aria-label'] === '在标签页打开');
-  return { ...loaded, tree, popout };
+  return { ...loaded, tree, popout, panelSelections };
 }
 
 test('main panel stretches with the host instead of the iframe intrinsic width', () => {
@@ -339,6 +340,26 @@ test('in-app fullscreen workbench closes from the close button, Escape, and pane
     listenerEvents.filter((event) => event.type === 'keydown' && event.action === 'remove').length,
     3,
   );
+});
+
+test('close-panel messages distinguish the main frame from the fullscreen frame', () => {
+  const document = createDocumentStub();
+  const { tree, popout, listenerEvents, panelSelections } = renderMainPanel({ denyWindowOpen: true, document });
+  const mainFrame = findRenderedElement(tree, (node) => node.type === 'iframe');
+  const mainWindow = {};
+  mainFrame.props.ref.current = { contentWindow: mainWindow };
+  const onMessage = listenerEvents.find((event) => event.type === 'message' && event.action === 'add').listener;
+
+  onMessage({ origin: 'http://harness.test', source: mainWindow, data: { source: 'dsh-qa', type: 'close-panel' } });
+  assert.deepEqual(panelSelections, [null]);
+
+  popout.props.onClick();
+  const overlayFrame = findDomNode(document.body, (node) => node.tagName === 'iframe');
+  const overlayWindow = {};
+  overlayFrame.contentWindow = overlayWindow;
+  onMessage({ origin: 'http://harness.test', source: overlayWindow, data: { source: 'dsh-qa', type: 'close-panel' } });
+  assert.equal(document.body.children.length, 0);
+  assert.deepEqual(panelSelections, [null], 'closing the fullscreen frame must not close the host main panel');
 });
 
 test('embedded Workbench iframe keeps native modal permission unnecessary', () => {

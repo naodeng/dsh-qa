@@ -1,12 +1,16 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { now, persist, uid } from '../store.js';
 import { broadcast } from '../sse.js';
 import { createTestRun, normalizeTestRunProject } from './test-run.js';
-import { currentExecutionProfileVersion, resolveExecutionCommand } from './execution-profile.js';
+import { currentExecutionProfileVersion, resolveExecutionTargets } from './execution-profile.js';
 import { isCurrentTestPlan } from './test-plan.js';
+import { currentWorkspaceCommit } from './workspace.js';
+import { normalizeProvenance } from './provenance.js';
+import { testcaseDefinitionDigest } from './testcase.js';
+import { regressionExecutionScope } from './regression.js';
 
 const MAX_LOG = 1024 * 1024;
 const MAX_ACTIVE_PREVIEWS = 20;
@@ -25,14 +29,6 @@ const MAX_RUNNING_GLOBAL = 2;
 
 const digest = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-function currentGitCommit(project) {
-  if (!project.workspacePath) return null;
-  try {
-    const commit = execFileSync('git', ['-C', project.workspacePath, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return /^[0-9a-f]{40}$/.test(commit) ? commit : null;
-  } catch { return null; }
-}
-
 function stalePreview(message = '运行预览已失效，请重新生成') {
   const error = new Error(message);
   error.code = 'QUALITY_RUN_PREVIEW_STALE';
@@ -47,15 +43,43 @@ function authorizationSnapshot(project, planId, profileId) {
   if (!isCurrentTestPlan(project, plan)) throw new Error('测试计划不是当前版本');
   if (!profile || profile.disabled) throw new Error('执行配置不存在或已停用');
   const profileVersion = currentExecutionProfileVersion(profile);
-  const argv = resolveExecutionCommand(project, profileVersion, plan.testcaseIds || []);
-  const cwd = path.resolve(project.workspacePath || '.', profileVersion.cwdRelative);
+  const scope = regressionExecutionScope(project, plan);
+  const targetResolution = scope.regressionSet && !scope.testcaseIds.length
+    ? resolveExecutionTargets(project, profileVersion, [], { requireTestcaseScope: true })
+    : resolveExecutionTargets(project, profileVersion, scope.testcaseIds);
+  const argv = targetResolution.argv;
+  const cwd = targetResolution.cwd;
   const effects = { declaredWrites: ['artifact-root'], networkIntent: profileVersion.networkIntent, filesystemEnforced: false, networkEnforced: false };
   const task = project.qualityTasks?.find((item) => item.id === plan.qualityTaskId);
+  const selectedTestcases = scope.testcaseIds
+    .map((id) => project.testcases?.find((item) => item.id === id))
+    .filter(Boolean);
+  const definitionDigest = testcaseDefinitionDigest(selectedTestcases);
   const sourceDigests = (task?.sources || []).map((source) => source.digest).sort();
   const sourceDigest = digest(sourceDigests);
-  const commit = currentGitCommit(project);
-  const authorization = { planId, planVersion: plan.version, profileId, profileVersion: profileVersion.version, sourceDigest, sourceDigests, commit, cwd, argv, effects };
-  return { ...authorization, testcaseIds: [...(plan.testcaseIds || [])], timeoutMs: profileVersion.timeoutMs, authorizationDigest: digest(authorization) };
+  const commit = currentWorkspaceCommit(project);
+  const authorization = {
+    planId,
+    planVersion: plan.version,
+    qualityTaskId: plan.qualityTaskId || null,
+    planTestcaseIds: [...(plan.testcaseIds || [])],
+    testcaseIds: [...scope.testcaseIds],
+    regressionSet: scope.regressionSet ? structuredClone(scope.regressionSet) : null,
+    profileId,
+    profileVersion: profileVersion.version,
+    sourceDigest,
+    sourceDigests,
+    commit,
+    cwd,
+    argv,
+    effects,
+    definitionDigest,
+    testcaseTargets: targetResolution.cases,
+    unresolvedTestcaseIds: targetResolution.missingTestcaseIds,
+    runnable: targetResolution.runnable,
+    scopeEmpty: targetResolution.scopeEmpty === true,
+  };
+  return { ...authorization, timeoutMs: profileVersion.timeoutMs, authorizationDigest: digest(authorization) };
 }
 
 export function createRunPreview(project, planId, profileId) {
@@ -82,6 +106,11 @@ function consumePreview(project, token, expectedPlanId) {
     if (current.authorizationDigest !== preview.authorizationDigest) throw new Error('changed');
   } catch {
     throw stalePreview('运行预览授权已变化，请重新生成');
+  }
+  if (!preview.runnable || (preview.unresolvedTestcaseIds || []).length) {
+    const error = new Error(`存在未绑定可执行目标的用例：${(preview.unresolvedTestcaseIds || []).join('、')}`);
+    error.code = 'QUALITY_EXECUTION_TARGET_MISSING';
+    throw error;
   }
   return preview;
 }
@@ -242,7 +271,25 @@ export async function cancelRun(project, runId, expectedRevision) {
 export async function startRun(project, previewToken, { defer = false, planId } = {}) {
   const preview = consumePreview(project, previewToken, planId);
   const profile = project.executionProfiles.find((item) => item.id === preview.profileId);
-  const run = createTestRun(project, { mode: 'local', executor: currentExecutionProfileVersion(profile).executor, summary: '', provenance: { planId: preview.planId, testPlanVersion: preview.planVersion, profileId: profile.id, profileVersion: preview.profileVersion, sourceDigest: preview.sourceDigest, sourceDigests: preview.sourceDigests || [], commit: preview.commit ?? null } });
+  const run = createTestRun(project, {
+    mode: 'local',
+    executor: currentExecutionProfileVersion(profile).executor,
+    summary: '',
+    qualityTaskId: preview.qualityTaskId || undefined,
+    provenance: normalizeProvenance({
+      projectId: project.id,
+      qualityTaskId: preview.qualityTaskId || null,
+      planId: preview.planId,
+      testPlanVersion: preview.planVersion,
+      profileId: profile.id,
+      profileVersion: preview.profileVersion,
+      sourceDigests: preview.sourceDigests || [],
+      commit: preview.commit ?? null,
+      definitionDigest: preview.definitionDigest,
+      ...(preview.regressionSet ? { regressionSetId: preview.regressionSet.id, regressionSetVersion: preview.regressionSet.version } : {}),
+    }),
+  });
+  run.testcaseIds = [...(preview.testcaseIds || [])];
   try { reserveRunSlot(project.id, run.id); }
   catch (error) { project.testruns.pop(); throw error; }
   try {

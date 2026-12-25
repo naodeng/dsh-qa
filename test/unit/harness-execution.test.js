@@ -74,12 +74,45 @@ test('accepts only profile capabilities and returns a normalized request', () =>
   assert.deepEqual(request.provenance, {
     projectId: 'project_host',
     qualityTaskId: 'qt_1',
+    planId: null,
+    testPlanVersion: null,
     profileId: 'profile_host',
     profileVersion: 2,
     provider: 'browser-use',
     capability: 'navigate',
     sourceDigests: ['source-a'],
+    commit: null,
+    definitionDigest: null,
   });
+});
+
+test('Host requests carry the current regression set and reject a changed version', () => {
+  const project = makeHostProject({
+    testcases: [{ id: 'tc_host_regression', title: 'Host 回归用例', target: 'assertion-file' }],
+    testPlans: [{ id: 'plan_host_regression', qualityTaskId: 'qt_1', version: 1, status: 'reviewed', testcaseIds: ['tc_host_regression'] }],
+    regressionSets: [{ id: 'regression_host', qualityTaskId: 'qt_1', version: 1, status: 'calculated', testCaseIds: ['tc_host_regression'], cases: [{ testCaseId: 'tc_host_regression', included: true }], exclusions: [], selection: { mode: 'targeted' } }],
+  });
+  const request = validRequest(project);
+  assert.equal(request.regressionSetId, 'regression_host');
+  assert.equal(request.regressionSetVersion, 1);
+  assert.deepEqual(request.testcaseIds, ['tc_host_regression']);
+  assert.deepEqual(request.regressionSet.testcaseIds, ['tc_host_regression']);
+  assert.equal(request.provenance.regressionSetId, 'regression_host');
+  assert.equal(request.provenance.regressionSetVersion, 1);
+
+  project.regressionSets[0].version = 2;
+  project.regressionSets[0].cases[0].included = false;
+  project.regressionSets[0].exclusions = [{ testCaseId: 'tc_host_regression', actor: 'QA', reason: '本轮范围外' }];
+  const input = { profileId: 'profile_host', provider: 'browser-use', capability: 'navigate', target: 'https://example.test', timeoutMs: 30_000, expectedRevision: 3 };
+  assert.throws(
+    () => validateHostExecutionRequest(project, 'qt_1', { ...input, regressionSetId: 'regression_host', regressionSetVersion: 1 }),
+    (error) => error.code === 'HOST_REGRESSION_STALE',
+  );
+  const next = validateHostExecutionRequest(project, 'qt_1', { ...input, regressionSetId: 'regression_host', regressionSetVersion: 2 });
+  assert.equal(next.regressionSetVersion, 2);
+  assert.deepEqual(next.testcaseIds, []);
+  assert.deepEqual(next.regressionSet.testcaseIds, []);
+  assert.deepEqual(next.regressionSet.excludedTestcaseIds, ['tc_host_regression']);
 });
 
 test('rejects unknown fields, stale revisions, disabled profiles, and local profiles', () => {
@@ -309,6 +342,7 @@ test('maps host results to controlled-host TestRun patches without creating verd
     adapterId: 'browser-use:navigate',
     artifactPolicy: { logs: true, screenshots: true, trace: true },
     stagingRoot: path.join(project.artifactRoot, 'host_1.staging'),
+    provenance: { projectId: project.id, qualityTaskId: 'qt_1', regressionSetId: 'regression_mapped', regressionSetVersion: 3 },
   };
   const patch = mapHostExecutionResult(project, hostExecution, {
     status: 'passed',
@@ -321,6 +355,8 @@ test('maps host results to controlled-host TestRun patches without creating verd
   assert.equal(patch.provenance.hostExecutionId, 'host_1');
   assert.equal(patch.provenance.provider, 'browser-use');
   assert.equal(patch.provenance.profileVersion, 2);
+  assert.equal(patch.provenance.regressionSetId, 'regression_mapped');
+  assert.equal(patch.provenance.regressionSetVersion, 3);
   assert.equal('verdict' in patch, false);
 });
 

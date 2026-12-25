@@ -1,5 +1,6 @@
 // 启动种子数据：首次运行创建示例测试项目/迭代，展示看板形态
 import * as store from './store.js';
+import { normalizeTestcaseProject } from './quality/testcase.js';
 
 const LEGACY_SAMPLE_PROJECTS = new Map([
   ['PRJ-2026-001', '【示例】电商中台订单服务 2026 上半年测试项目'],
@@ -111,5 +112,7 @@ export function seedIfEmpty() {
   ];
   store.transitionProject(p2, 'intake', 'seed');
 
+  normalizeTestcaseProject(p1);
+  normalizeTestcaseProject(p2);
   store.persist();
 }

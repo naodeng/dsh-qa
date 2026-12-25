@@ -82,8 +82,8 @@
 
 自动检查发现：
 
-- [public/style.css:427](/Users/nao.deng/awsomeCode/dsh-qa/public/style.css:427) 使用了 2px 的彩色侧边强调线。
-- [public/style.css:94](/Users/nao.deng/awsomeCode/dsh-qa/public/style.css:94)、[public/style.css:102](/Users/nao.deng/awsomeCode/dsh-qa/public/style.css:102)、[public/style.css:254](/Users/nao.deng/awsomeCode/dsh-qa/public/style.css:254)、[public/style.css:338](/Users/nao.deng/awsomeCode/dsh-qa/public/style.css:338) 对宽度、高度或内边距执行布局动画。
+- [public/style.css:427](../../../public/style.css#L427) 使用了 2px 的彩色侧边强调线。
+- [public/style.css:94](../../../public/style.css#L94)、[public/style.css:102](../../../public/style.css#L102)、[public/style.css:254](../../../public/style.css#L254)、[public/style.css:338](../../../public/style.css#L338) 对宽度、高度或内边距执行布局动画。
 
 建议：
 

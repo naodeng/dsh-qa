@@ -8,7 +8,8 @@ import * as store from './store.js';
 import { sseHandler, broadcast } from './sse.js';
 import { getBoard, projectCard, computeStats, KANBAN_COLUMNS } from './board.js';
 import { ActionQueueSourceError, readActionQueue } from './action-queue.js';
-import { evaluateQualityGate } from './quality/gate.js';
+import { presentGate } from './quality/gate.js';
+import { evaluateProjectClosure } from './quality/closure.js';
 import { handleQualityRoutes, publicEvidence } from './quality/http-routes.js';
 import { ensureEvidenceIntegrity } from './quality/evidence.js';
 import { skillsService as defaultSkillsService } from './skills-catalog.js';
@@ -32,7 +33,7 @@ function publicProject(project) {
   const { artifactRoot, evidenceBundles, ...safe } = project;
   safe.evidenceBundles = (evidenceBundles || []).map(publicEvidence);
   safe.testruns = (project.testruns || []).map(({ artifactDir, command, ...run }) => run);
-  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate);
+  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate.kind === 'computed' ? presentGate(gate) : gate);
   return safe;
 }
 function accepted(res, obj) { json(res, 202, { ok: true, ...obj }); }
@@ -188,12 +189,35 @@ async function api(req, res, url, body, hostAdapters, eventBroadcast = broadcast
     if (!KANBAN_COLUMNS.some((k) => k.id === body.to)) return fail(res, 400, '无效目标列');
     if (body.to === 'closed') {
       if (await ensureEvidenceIntegrity(c)) store.persist();
-      const gate = evaluateQualityGate(c);
-      if (gate.status === 'blocked') return fail(res, 409, `质量门禁阻断：${gate.blockers.join('、')}`);
+      const input = body.closure && typeof body.closure === 'object' && !Array.isArray(body.closure) ? body.closure : body;
+      let closure;
+      try {
+        closure = evaluateProjectClosure(c, {
+          mode: input.mode ?? input.closureMode ?? 'release',
+          ...(input.qualityTaskIds !== undefined ? { qualityTaskIds: input.qualityTaskIds } : {}),
+          ...(input.rulesetVersion !== undefined ? { rulesetVersion: input.rulesetVersion } : {}),
+        });
+      } catch (error) {
+        return fail(res, 400, error.message, error.code);
+      }
+      if (!closure.allowed) return fail(res, 409, `质量门禁阻断：${closure.blockers.join('；')}`, 'QUALITY_PROJECT_CLOSURE_BLOCKED');
+      c.closure = {
+        ...closure,
+        actorLabel: typeof input.actorLabel === 'string' ? input.actorLabel.trim() : '',
+        reason: typeof input.reason === 'string' ? input.reason.trim() : '',
+      };
+    } else if (c.status === 'closed' && c.closure) {
+      c.closureHistory ||= [];
+      c.closureHistory.push(c.closure);
+      delete c.closure;
     }
     const from = c.status;
-    store.transitionProject(c, body.to, 'human');
-    feedAndBroadcast({ type: 'transition', projectId: c.id, projectTitle: c.title, label: `阶段变更：${KANBAN_COLUMNS.find((k) => k.id === from)?.title} → ${KANBAN_COLUMNS.find((k) => k.id === body.to)?.title}` });
+    const changed = store.transitionProject(c, body.to, 'human');
+    if (!changed && body.to === 'closed' && c.closure) { store.touch(c); store.persist(); }
+    const closureLabel = body.to === 'closed' && c.closure
+      ? (c.closure.mode === 'archive' ? '归档（未验证）' : '质量放行')
+      : '';
+    feedAndBroadcast({ type: 'transition', projectId: c.id, projectTitle: c.title, label: `阶段变更：${KANBAN_COLUMNS.find((k) => k.id === from)?.title} → ${KANBAN_COLUMNS.find((k) => k.id === body.to)?.title}${closureLabel ? ` · ${closureLabel}` : ''}` });
     emitProject(c.id);
     ok(res, { project: projectCard(c) });
     return true;

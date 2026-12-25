@@ -4,6 +4,7 @@ import { loadConfig, publicSettings, DATA_DIR } from './config.js';
 import * as store from './store.js';
 import { seedIfEmpty } from './seed.js';
 import { handleRequest } from './routes.js';
+import { closeSseClients } from './sse.js';
 import { ensureEvidenceIntegrity, recoverEvidenceFinalization, recoverPendingEvidenceFinalization } from './quality/evidence.js';
 import { startArtifactCleanupWorker, recoverOrphanStaging } from './quality/evidence-retention.js';
 import { recoverInterruptedRuns } from './quality/test-runner.js';
@@ -84,7 +85,9 @@ export function closeQaBench(server) {
     workers.get(server)?.stop();
     workers.delete(server);
     store.flush();
+    closeSseClients(server);
     if (!server?.listening) return resolve();
     server.close(() => resolve());
+    server.closeIdleConnections?.();
   });
 }

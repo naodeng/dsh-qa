@@ -171,21 +171,89 @@ export function disableExecutionProfile(project, id) {
 }
 
 export function resolveExecutionCommand(project, profileVersion, testcaseIds = []) {
-  if (!EXECUTORS.has(profileVersion.executor)) throw new Error('不支持的执行器');
-  const targets = testcaseIds.length ? project.testcases.filter((testcase) => testcaseIds.includes(testcase.id)).map((testcase) => testcase.target).filter(Boolean) : profileVersion.targetFiles;
-  if (!targets.length) throw new Error('没有可执行的目标文件');
-  if (targets.some((target) => /[*?\[\]]/.test(target) || path.isAbsolute(target))) throw new Error('目标文件必须是精确相对路径');
-  if (targets.some((target) => target.includes('\0') || path.basename(target).startsWith('-'))) throw new Error('目标文件不能是非法路径或选项');
-  const root = fs.realpathSync.native(path.resolve(project.workspacePath));
-  for (const target of targets) {
-    const full = path.resolve(project.workspacePath, target);
-    if (!fs.existsSync(full)) throw new Error('目标文件不存在');
-    const real = fs.realpathSync.native(full);
-    if (real !== root && !real.startsWith(root + path.sep) || !fs.statSync(real).isFile()) throw new Error('目标文件必须位于项目工作区');
+  const resolved = resolveExecutionTargets(project, profileVersion, testcaseIds);
+  if (!resolved.runnable) {
+    const details = resolved.cases
+      .filter((item) => item.status !== 'bound')
+      .map((item) => `${item.testcaseId}:${item.status}`);
+    throw new Error(`存在未绑定可执行目标的用例：${details.join('、')}`);
   }
+  return resolved.argv;
+}
+
+function targetStatus(project, root, cwd, rawTarget) {
+  if (typeof rawTarget !== 'string' || !rawTarget.trim()) {
+    return { status: 'missing-target', target: null, reason: '未绑定目标文件' };
+  }
+  if (/[*?\[\]]/.test(rawTarget) || path.isAbsolute(rawTarget)) {
+    return { status: 'invalid-target', target: rawTarget, reason: '目标文件必须是精确相对路径' };
+  }
+  if (rawTarget.includes('\0') || path.basename(rawTarget).startsWith('-')) {
+    return { status: 'invalid-target', target: rawTarget, reason: '目标文件不能是非法路径或选项' };
+  }
+  const full = path.resolve(cwd, rawTarget);
+  if (!fs.existsSync(full)) return { status: 'missing-file', target: rawTarget, reason: '目标文件不存在' };
+  let real;
+  try { real = fs.realpathSync.native(full); }
+  catch { return { status: 'missing-file', target: rawTarget, reason: '目标文件不存在' }; }
+  if ((real !== root && !real.startsWith(root + path.sep)) || !fs.statSync(real).isFile()) {
+    return { status: 'outside-workspace', target: rawTarget, reason: '目标文件必须位于项目工作区' };
+  }
+  return { status: 'bound', target: rawTarget };
+}
+
+function commandForTargets(project, root, profileVersion, targets) {
+  if (!targets.length) return [];
+  if (!EXECUTORS.has(profileVersion.executor)) throw new Error('不支持的执行器');
   if (profileVersion.executor === 'node-test') return [process.execPath, '--test', ...targets];
   const playwright = path.join(project.workspacePath, 'node_modules', '.bin', 'playwright');
   if (!fs.existsSync(playwright)) throw new Error('项目工作区未找到 Playwright');
   if (!fs.realpathSync.native(playwright).startsWith(root + path.sep)) throw new Error('Playwright 必须位于项目工作区');
   return [playwright, 'test', ...targets];
+}
+
+export function resolveExecutionTargets(project, profileVersion, testcaseIds = [], options = {}) {
+  if (!EXECUTORS.has(profileVersion.executor)) throw new Error('不支持的执行器');
+  const workspace = path.resolve(project.workspacePath || '.');
+  const root = fs.realpathSync.native(workspace);
+  const cwd = path.resolve(workspace, profileVersion.cwdRelative || '.');
+  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error('执行工作目录不存在');
+
+  if (!testcaseIds.length) {
+    if (options.requireTestcaseScope) {
+      return { cwd, root, targets: [], cases: [], missingTestcaseIds: [], runnable: false, argv: [], scopeEmpty: true };
+    }
+    const targets = [...(profileVersion.targetFiles || [])];
+    if (!targets.length) throw new Error('没有可执行的目标文件');
+    const invalid = targets.map((target) => targetStatus(project, root, cwd, target)).find((item) => item.status !== 'bound');
+    if (invalid) throw new Error(invalid.reason);
+    return {
+      cwd,
+      root,
+      targets: [...new Set(targets)],
+      cases: [],
+      missingTestcaseIds: [],
+      runnable: true,
+      argv: commandForTargets(project, root, profileVersion, targets),
+    };
+  }
+
+  const cases = [...new Set(testcaseIds)].map((testcaseId) => {
+    const testcase = (project.testcases || []).find((item) => item.id === testcaseId);
+    if (!testcase) throw new Error(`用例不存在：${testcaseId}`);
+    const resolved = targetStatus(project, root, cwd, testcase.target);
+    return { testcaseId, ...resolved };
+  });
+  const targets = [...new Set(cases.filter((item) => item.status === 'bound').map((item) => item.target))];
+  const missingTestcaseIds = cases.filter((item) => item.status !== 'bound').map((item) => item.testcaseId);
+  const runnable = missingTestcaseIds.length === 0 && targets.length > 0;
+  return {
+    cwd,
+    root,
+    targets,
+    cases,
+    missingTestcaseIds,
+    runnable,
+    argv: runnable ? commandForTargets(project, root, profileVersion, targets) : [],
+  };
 }

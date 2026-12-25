@@ -23,24 +23,26 @@ test('retention enqueues controlled cleanup and preserves referenced evidence', 
   assert.equal(job.status, 'completed');
 });
 
-test('retention protects evidence referenced by open defects and the latest computed gate', async () => {
+test('retention protects evidence referenced by open defects, the latest computed gate, and manual executions', async () => {
   const root = tempDir();
   const project = makeProject({
     artifactRoot: root,
     evidenceBundles: [
       { id: 'ev-defect', state: 'ready', root: path.join(root, 'ev-defect'), totalSize: 1, createdAt: '2020-01-01T00:00:00.000Z' },
       { id: 'ev-gate', state: 'ready', root: path.join(root, 'ev-gate'), totalSize: 2, createdAt: '2020-01-01T00:00:00.000Z' },
+      { id: 'ev-manual', state: 'ready', root: path.join(root, 'ev-manual'), totalSize: 1, createdAt: '2020-01-01T00:00:00.000Z' },
       { id: 'ev-free', state: 'ready', root: path.join(root, 'ev-free'), totalSize: 3, createdAt: '2020-01-01T00:00:00.000Z' },
     ],
     defects: [{ id: 'defect-1', status: 'open', evidenceRefs: ['ev-defect'] }],
     gates: [{ id: 'gate-old', kind: 'computed', checks: [{ evidenceRefs: ['ev-free'] }] }, { id: 'gate-latest', kind: 'computed', checks: [{ evidenceRefs: ['ev-gate'] }] }],
+    manualExecutions: [{ id: 'manual-1', evidenceRefs: ['ev-manual'] }],
   });
   for (const bundle of project.evidenceBundles) fs.mkdirSync(bundle.root);
   const job = enqueueArtifactCleanup(project, { before: '2021-01-01T00:00:00.000Z' });
 
   await runArtifactCleanup(project, job.id);
 
-  assert.deepEqual(project.evidenceBundles.map((bundle) => bundle.id), ['ev-defect', 'ev-gate']);
+  assert.deepEqual(project.evidenceBundles.map((bundle) => bundle.id), ['ev-defect', 'ev-gate', 'ev-manual']);
   assert.equal(fs.existsSync(path.join(root, 'ev-free')), false);
 });
 

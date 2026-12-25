@@ -11,6 +11,10 @@ const { createExecutionProfile, createExecutionProfileVersion, disableExecutionP
 const runner = await import('../../server/quality/test-runner.js');
 const { cancelRun, createRunPreview, startRun, recoverInterruptedRuns } = runner;
 const { finalizeEvidence } = await import('../../server/quality/evidence.js');
+const { updateTestCaseDefinition } = await import('../../server/quality/testcase.js');
+const { buildGateFacts } = await import('../../server/quality/gate-facts.js');
+const { evaluateGate } = await import('../../server/quality/gate.js');
+const { createRegressionSet, excludeRegressionCase } = await import('../../server/quality/regression.js');
 const store = await import('../../server/store.js');
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -57,6 +61,144 @@ test('runs controlled node tests and recovers interrupted runs', async () => {
   await assert.rejects(() => startRun(project, passPreview.previewToken), /预览已失效/);
   const interrupted = makeProject({ testruns: [{ id: 'run_1', status: 'running' }] });
   assert.equal(recoverInterruptedRuns([interrupted])[0].testruns[0].status, 'environment-error');
+});
+
+test('local runs record task ownership and normalized provenance', async () => {
+  const project = makeProject({ workspacePath: process.cwd() });
+  const task = { id: 'qt_runner_task', projectId: project.id, version: 1, sources: [], risks: [] };
+  const testcase = makeTestCase({ target: 'test/fixtures/runner/pass.fixture.mjs' });
+  project.qualityTasks.push(task);
+  project.testcases.push(testcase);
+  const plan = { id: 'plan_runner_task', qualityTaskId: task.id, version: 1, testcaseIds: [testcase.id], status: 'reviewed' };
+  project.testPlans.push(plan);
+  const profile = createExecutionProfile(project, { name: 'task owner', executor: 'node-test', cwdRelative: '.', targetFiles: [testcase.target], networkIntent: 'none' });
+
+  const run = await startRun(project, createRunPreview(project, plan.id, profile.id).previewToken);
+
+  assert.equal(run.status, 'passed');
+  assert.equal(run.qualityTaskId, task.id);
+  assert.equal(run.provenance.projectId, project.id);
+  assert.equal(run.provenance.qualityTaskId, task.id);
+  assert.equal(run.provenance.planId, plan.id);
+  assert.equal(run.provenance.testPlanVersion, 1);
+  assert.equal(run.provenance.profileId, profile.id);
+  assert.deepEqual(run.provenance.sourceDigests, []);
+  assert.match(run.provenance.commit, /^[0-9a-f]{40}$/);
+  assert.deepEqual(Object.keys(run.provenance), [
+    'projectId',
+    'qualityTaskId',
+    'planId',
+    'testPlanVersion',
+    'profileId',
+    'profileVersion',
+    'sourceDigests',
+    'commit',
+    'definitionDigest',
+  ]);
+});
+
+test('invalidates previews when selected testcase definitions change and records the digest', async () => {
+  const project = makeProject({ workspacePath: process.cwd() });
+  const task = { id: 'qt_digest_task', projectId: project.id, version: 1, sources: [], risks: [] };
+  const testcase = makeTestCase({ target: 'test/fixtures/runner/pass.fixture.mjs' });
+  project.qualityTasks.push(task);
+  project.testcases.push(testcase);
+  const plan = { id: 'plan_digest_task', qualityTaskId: task.id, version: 1, testcaseIds: [testcase.id], status: 'reviewed' };
+  project.testPlans.push(plan);
+  const profile = createExecutionProfile(project, { name: 'digest', executor: 'node-test', cwdRelative: '.', targetFiles: [testcase.target], networkIntent: 'none' });
+  const stalePreview = createRunPreview(project, plan.id, profile.id);
+  assert.match(stalePreview.definitionDigest, /^[a-f0-9]{64}$/);
+
+  updateTestCaseDefinition(project, testcase.id, { expectedRevision: 1, expected: '更新后的预期' });
+  const stale = await startRun(project, stalePreview.previewToken).catch((error) => error);
+  assert.equal(stale.code, 'QUALITY_RUN_PREVIEW_STALE');
+  assert.equal(project.testruns.length, 0);
+
+  const freshPreview = createRunPreview(project, plan.id, profile.id);
+  assert.notEqual(freshPreview.definitionDigest, stalePreview.definitionDigest);
+  const run = await startRun(project, freshPreview.previewToken);
+  assert.equal(run.status, 'passed');
+  assert.equal(run.provenance.definitionDigest, freshPreview.definitionDigest);
+});
+
+test('shows unbound testcase targets and refuses to start a partial run', async () => {
+  const project = makeProject({ workspacePath: process.cwd() });
+  const task = { id: 'qt_targets_task', projectId: project.id, version: 1, sources: [], risks: [] };
+  const bound = makeTestCase({ target: 'test/fixtures/runner/pass.fixture.mjs' });
+  const unbound = makeTestCase({});
+  project.qualityTasks.push(task);
+  project.testcases.push(bound, unbound);
+  const plan = { id: 'plan_targets_task', qualityTaskId: task.id, version: 1, testcaseIds: [bound.id, unbound.id], status: 'reviewed' };
+  project.testPlans.push(plan);
+  const profile = createExecutionProfile(project, { name: 'targets', executor: 'node-test', cwdRelative: '.', targetFiles: [bound.target], networkIntent: 'none' });
+
+  const preview = createRunPreview(project, plan.id, profile.id);
+  assert.deepEqual(preview.testcaseTargets.map(({ testcaseId, status, target }) => ({ testcaseId, status, target })), [
+    { testcaseId: bound.id, status: 'bound', target: bound.target },
+    { testcaseId: unbound.id, status: 'missing-target', target: null },
+  ]);
+  assert.deepEqual(preview.unresolvedTestcaseIds, [unbound.id]);
+  assert.equal(preview.runnable, false);
+  assert.deepEqual(preview.argv, []);
+
+  const error = await startRun(project, preview.previewToken).catch((reason) => reason);
+  assert.equal(error.code, 'QUALITY_EXECUTION_TARGET_MISSING');
+  assert.match(error.message, /用例|目标/);
+  assert.equal(project.testruns.length, 0);
+});
+
+test('scopes local runs to the current regression set and invalidates stale previews', async () => {
+  const project = makeProject({ workspacePath: process.cwd() });
+  const task = { id: 'qt_regression_run', projectId: project.id, version: 1, sources: [], risks: [] };
+  const first = makeTestCase({ target: 'test/fixtures/runner/pass.fixture.mjs' });
+  const second = makeTestCase({ target: 'test/fixtures/runner/pass.fixture.mjs' });
+  project.qualityTasks.push(task);
+  project.testcases.push(first, second);
+  const plan = { id: 'plan_regression_run', qualityTaskId: task.id, version: 1, testcaseIds: [first.id, second.id], status: 'reviewed' };
+  project.testPlans.push(plan);
+  const profile = createExecutionProfile(project, { name: 'regression', executor: 'node-test', cwdRelative: '.', targetFiles: [first.target], networkIntent: 'none' });
+  const set = createRegressionSet(project, { name: '回归范围', testCaseIds: [first.id, second.id] });
+  set.qualityTaskId = task.id;
+
+  const stalePreview = createRunPreview(project, plan.id, profile.id);
+  assert.equal(stalePreview.regressionSet.id, set.id);
+  assert.equal(stalePreview.regressionSet.version, 1);
+  assert.deepEqual(stalePreview.testcaseIds, [first.id, second.id]);
+
+  excludeRegressionCase(set, second.id, { actor: 'QA', reason: '依赖外部环境' });
+  assert.equal(set.version, 2);
+  const stale = await startRun(project, stalePreview.previewToken).catch((error) => error);
+  assert.equal(stale.code, 'QUALITY_RUN_PREVIEW_STALE');
+  assert.equal(project.testruns.length, 0);
+
+  const preview = createRunPreview(project, plan.id, profile.id);
+  assert.equal(preview.regressionSet.version, 2);
+  assert.deepEqual(preview.regressionSet.testcaseIds, [first.id]);
+  assert.deepEqual(preview.regressionSet.excludedTestcaseIds, [second.id]);
+  assert.deepEqual(preview.planTestcaseIds, [first.id, second.id]);
+  assert.deepEqual(preview.testcaseIds, [first.id]);
+  assert.deepEqual(preview.testcaseTargets.map((item) => item.testcaseId), [first.id]);
+  const run = await startRun(project, preview.previewToken);
+  assert.equal(run.status, 'passed');
+  assert.deepEqual(run.testcaseIds, [first.id]);
+  assert.equal(run.provenance.regressionSetId, set.id);
+  assert.equal(run.provenance.regressionSetVersion, 2);
+
+  const facts = buildGateFacts(project, task);
+  assert.equal(facts.provenance.regressionSetId, set.id);
+  assert.equal(facts.provenance.regressionSetVersion, 2);
+  const gate = evaluateGate(facts, { version: 'gate-rules-v1', requireVerifiedEvidence: true, blockCriticalOpenRisk: true });
+  assert.equal(gate.checks.find((check) => check.key === 'stale-evidence').status, 'passed');
+
+  excludeRegressionCase(set, first.id, { actor: 'QA', reason: '本轮不执行' });
+  const empty = createRunPreview(project, plan.id, profile.id);
+  assert.equal(empty.runnable, false);
+  assert.equal(empty.scopeEmpty, true);
+  assert.deepEqual(empty.testcaseIds, []);
+  assert.deepEqual(empty.argv, []);
+  const blocked = await startRun(project, empty.previewToken).catch((error) => error);
+  assert.equal(blocked.code, 'QUALITY_EXECUTION_TARGET_MISSING');
+  assert.equal(project.testruns.length, 1);
 });
 
 test('creates previews only for the current reviewed plan', () => {

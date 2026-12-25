@@ -215,28 +215,37 @@ Before analysis, specify the requirements, workspace files, or Git revision to i
 
 Project Details supports local execution profiles with **Node Test** or **Playwright** as the runner. Enter the exact path to a test file in the project workspace; wildcards are not supported. The server-side quality workflow requires a reviewed test plan at the current revision before it can create a run preview and start testing.
 
+In a quality task's **Test plan & execution** section, a QA user can create test cases, choose the case scope for an initial plan, edit definitions, record manual results, review the plan, and save changed scope as a new version. After review, choose a local execution profile and preview the run. The preview checks the plan version, testcase definitions, and each target file; starting requires no target gaps. A new definition or scope version supersedes the old plan so an older plan cannot reuse current run conclusions.
+
+Manual execution records require explicit `manual-attested` confirmation, a tester label, and a self-reported time. They can reference project evidence and defects. Manual records are displayed and retained separately from controlled automation; they do not pass a gate or replace controlled-run evidence.
+
 The workbench also supports Host execution profiles of type `browser-use`, `computer-use`, and `mcp`. You can restrict allowed origins or MCP tools and select artifacts such as logs, screenshots, and traces. Review the preview and explicitly confirm before starting. A run can be cancelled while in progress and retried after it ends.
 
 Host execution depends on the corresponding provider or adapter being available in the current DSH host. If the adapter is unavailable, the run is recorded as not run. Saving a profile or sending a request does not prove that a test ran.
-
-> The UI supports execution-profile configuration and Host execution. The server API also defines test-plan creation, plan-version reviews, and local run previews; some of these steps do not yet have a UI.
 
 ### 7.3 Review Evidence, Failures, and Regression
 
 - A run can produce an evidence bundle when it reaches a terminal state. Check the bundle's status and integrity; use only verified evidence to support a delivery decision.
 - You can record a failure analysis for a controlled run. Before promoting it to a defect, an owner must enter the confirmer's name and confirm the promotion.
-- You can create a deterministic regression set and record who excluded a case and why.
+- You can create a deterministic regression set and record who excluded a case and why. Calculated sets include per-case reasons from requirement links, task risks, open defects, and historical failures; when evidence is insufficient they are explicitly marked as full fallback.
+- Run previews and local/Host runs record the regression set ID, version, and actual scope. Excluding or recalculating a case invalidates old previews, and excluding every case never falls back to profile target files.
 - Compare two completed runs from the same test plan to review case-status changes and the effect of fixes.
 
 ### 7.4 Evaluate the Quality Gate
 
-Select **Evaluate Quality Gate** in the Quality Tasks section. The workbench calculates a delivery result from sources, runs, verified evidence, critical test results, and risk status:
+Select **Evaluate Quality Gate** in the Quality Tasks section. The workbench calculates a delivery result from sources, runs, verified evidence, critical test results, risk status, and open defects; the current rules are `gate-rules-v2` and also report requirement coverage. Each gate stores its rule version plus references for critical runs, coverage, risks, and defects. Later evaluations or rule changes do not rewrite historical gates.
 
 - `PASS`: All blocking checks in the current rules are satisfied.
 - `WARN`: There are warnings or unmet non-blocking checks for an owner to review.
 - `BLOCK`: A delivery blocker remains. Review the checks in the delivery report and address the run, evidence, or risk gaps.
 
 A gate result is calculated from current workbench data. An owner must still approve release. Only warning checks allowed by the rules can receive an exception; each one needs an owner, reason, and expiry date. An exception cannot change `BLOCK` to `PASS`.
+
+### 7.5 Quality Release and Archive
+
+Moving a project to **Released** performs a quality release by default. The workbench recalculates the current gate facts for the selected scope of quality tasks (all tasks by default); any task not at `PASS` blocks it. A recent passing controlled run with verified evidence can recover after a rerun. Closed historical projects without a closure record are shown as **Legacy closed (unverified)**.
+
+Use **Archive project** in the project overview and provide a reason when the project should stop without a quality release. It is stored as **Archived (unverified)** and keeps quality blockers for later audit. Reopening the project moves the old closure record into history.
 
 ## 8. Data Location and Collaboration Boundaries
 

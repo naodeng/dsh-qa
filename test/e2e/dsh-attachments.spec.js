@@ -182,6 +182,114 @@ test('clears attachment drafts when switching projects', async ({ page }) => {
   await expect(page.locator('#chat-attachments .attachment-chip')).toHaveCount(0);
 });
 
+test('a late project response cannot replace the session selected afterwards', async ({ page }) => {
+  const nextTitle = `延迟项目响应 E2E 第二项目 ${Date.now()}`;
+  const fixture = await createEmbeddedFixture(page, { secondProjectTitle: nextTitle });
+  const frame = fixture.frame;
+  let releaseA;
+  let markAStarted;
+  const holdA = new Promise((resolve) => { releaseA = resolve; });
+  const aStarted = new Promise((resolve) => { markAStarted = resolve; });
+  let aRequests = 0;
+  await page.route(`**/api/projects/${fixture.projectId}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    aRequests += 1;
+    if (aRequests === 1) markAStarted();
+    const rewritten = new URL(route.request().url());
+    rewritten.pathname = rewritten.pathname.slice('/api/dsh-qa/workbench'.length);
+    await holdA;
+    return route.continue({ url: rewritten.toString() });
+  });
+
+  const itemA = page.locator('#case-list .case-item').filter({ hasText: fixture.title });
+  const itemB = page.locator('#case-list .case-item').filter({ hasText: nextTitle });
+  const projectBId = await itemB.getAttribute('data-project-id');
+  await itemB.click();
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  await waitForEmbeddedChatReady(page, frame);
+  const sessionB = fixture.createdSessionIds.find((sessionId) => sessionId !== SESSION_ID);
+  expect(sessionB).toBeTruthy();
+
+  await itemA.click();
+  await aStarted;
+  const bReload = page.waitForResponse((response) => (
+    response.request().method() === 'GET'
+    && new URL(response.url()).pathname === `/api/projects/${projectBId}`
+  ));
+  await itemB.click();
+  await bReload;
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  await waitForEmbeddedChatReady(page, frame);
+  releaseA();
+  await page.waitForTimeout(300);
+
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  await frame.locator('#chat-input').fill('只有当前项目可以发送');
+  await frame.locator('#btn-send').click();
+  await expect.poll(() => fixture.prompts.length).toBe(1);
+  expect(fixture.prompts[0].request.sessionId).toBe(sessionB);
+});
+
+test('a late project load failure cannot show a stale toast after switching', async ({ page }) => {
+  const nextTitle = `延迟项目失败 E2E 第二项目 ${Date.now()}`;
+  const fixture = await createEmbeddedFixture(page, { secondProjectTitle: nextTitle });
+  const frame = fixture.frame;
+  await page.locator('#case-list .case-item').filter({ hasText: nextTitle }).click();
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  await waitForEmbeddedChatReady(page, frame);
+  const itemA = page.locator('#case-list .case-item').filter({ hasText: fixture.title });
+  const itemB = page.locator('#case-list .case-item').filter({ hasText: nextTitle });
+  const projectBId = await itemB.getAttribute('data-project-id');
+
+  let releaseA;
+  let markAStarted;
+  const holdA = new Promise((resolve) => { releaseA = resolve; });
+  const aStarted = new Promise((resolve) => { markAStarted = resolve; });
+  let aRequests = 0;
+  await page.route(`**/api/projects/${fixture.projectId}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    aRequests += 1;
+    if (aRequests === 1) markAStarted();
+    await holdA;
+    return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: '延迟项目加载失败' }) });
+  });
+
+  await itemA.click();
+  await aStarted;
+  const bReload = page.waitForResponse((response) => (
+    response.request().method() === 'GET'
+    && new URL(response.url()).pathname === `/api/projects/${projectBId}`
+  ));
+  await itemB.click();
+  await bReload;
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  releaseA();
+  await page.waitForTimeout(1000);
+
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  expect(await page.locator('#toast-root .toast.err').filter({ hasText: '延迟项目加载失败' }).count()).toBe(0);
+});
+
+test('switching projects while an upload is pending never dispatches a stale prompt', async ({ page }) => {
+  const nextTitle = `上传中切换 E2E 第二项目 ${Date.now()}`;
+  const fixture = await createEmbeddedFixture(page, { secondProjectTitle: nextTitle, holdFirstUpload: true });
+  const frame = fixture.frame;
+  await frame.locator('#chat-input').fill('项目 A 的上传中消息');
+  await frame.locator('#chat-file-input').setInputFiles({
+    name: 'switch-during-upload.txt', mimeType: 'text/plain', buffer: Buffer.from('switch'),
+  });
+  await frame.locator('#btn-send').click();
+  await expect.poll(() => fixture.uploads.length).toBe(1);
+
+  await page.locator('#case-list .case-item').filter({ hasText: nextTitle }).click();
+  await expect(page.locator('#chat-head-title')).toHaveText(nextTitle);
+  await expect.poll(() => fixture.uploadAborted).toBe(true);
+  await page.waitForTimeout(300);
+  expect(fixture.prompts).toHaveLength(0);
+  expect(fixture.commands).toHaveLength(0);
+  await expect(frame.locator('#btn-send')).toBeEnabled();
+});
+
 test('does not render a pending prompt into a newly selected project', async ({ page }) => {
   const nextTitle = `附件 E2E 第二项目 ${Date.now()}`;
   const fixture = await createEmbeddedFixture(page, { secondProjectTitle: nextTitle, holdPrompt: true });

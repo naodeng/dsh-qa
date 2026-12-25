@@ -8,9 +8,14 @@ import {
   isHostProvider,
   normalizeHostExecutionProfile,
 } from './execution-profile.js';
+import { PROVENANCE_FIELDS as CANONICAL_PROVENANCE_FIELDS, normalizeProvenance } from './provenance.js';
+import { currentWorkspaceCommit } from './workspace.js';
+import { getCurrentTestPlan } from './test-plan.js';
+import { testcaseDefinitionDigest } from './testcase.js';
+import { regressionExecutionScope } from './regression.js';
 
 const HOST_STATUSES = new Set(['queued', 'running', 'passed', 'failed', 'cancelled', 'timed_out', 'provider_error', 'blocked', 'not_run']);
-const REQUEST_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId'];
+const REQUEST_FIELDS = ['profileId', 'provider', 'capability', 'target', 'timeoutMs', 'artifactPolicy', 'expectedRevision', 'attemptGroupId', 'regressionSetId', 'regressionSetVersion'];
 const RESULT_FIELDS = ['status', 'artifacts', 'errorCode', 'errorSummary', 'summary', 'providerExecutionId'];
 const ARTIFACT_FIELDS = ['relativePath', 'type', 'mimeType', 'size', 'sha256'];
 const ARTIFACT_POLICY_FIELDS = ['logs', 'screenshots', 'trace'];
@@ -19,7 +24,7 @@ const MAX_TARGET_LENGTH = 4096;
 const MAX_SUMMARY_LENGTH = 512;
 const MAX_ID_LENGTH = 256;
 const MIN_TIMEOUT_MS = 1000;
-const PROVENANCE_FIELDS = new Set(['projectId', 'qualityTaskId', 'profileId', 'profileVersion', 'provider', 'capability', 'sourceDigests', 'testPlanVersion', 'commit', 'hostResultDigest']);
+const PROVENANCE_FIELDS = new Set(CANONICAL_PROVENANCE_FIELDS);
 const HOST_INTERRUPTION_ERROR_CODE = 'host_process_interrupted';
 const HOST_INTERRUPTION_SUMMARY = 'Host execution 在服务重启时中断';
 
@@ -155,16 +160,26 @@ function normalizeAttemptGroupId(value) {
   return value;
 }
 
-function requestProvenance(project, task, profile, profileVersion, provider, capability) {
-  return {
+function requestProvenance(project, task, profile, profileVersion, provider, capability, scope = null) {
+  const plan = getCurrentTestPlan(project, task.id);
+  const currentScope = scope || (plan ? regressionExecutionScope(project, plan) : { regressionSet: null, testcaseIds: [] });
+  const selectedTestcases = currentScope.testcaseIds
+    .map((id) => (project.testcases || []).find((testcase) => testcase.id === id))
+    .filter(Boolean);
+  return normalizeProvenance({
     projectId: project.id,
     qualityTaskId: task.id,
+    planId: plan?.id ?? null,
+    testPlanVersion: plan?.version ?? null,
     profileId: profile.id,
     profileVersion: profileVersion.version,
     provider,
     capability,
     sourceDigests: normalizeSourceDigests(task),
-  };
+    commit: currentWorkspaceCommit(project),
+    definitionDigest: plan ? testcaseDefinitionDigest(selectedTestcases) : null,
+    ...(currentScope.regressionSet ? { regressionSetId: currentScope.regressionSet.id, regressionSetVersion: currentScope.regressionSet.version } : {}),
+  });
 }
 
 export function validateHostExecutionRequest(project, qualityTaskId, input = {}) {
@@ -180,6 +195,17 @@ export function validateHostExecutionRequest(project, qualityTaskId, input = {})
   const artifactPolicy = normalizeRequestArtifactPolicy(input.artifactPolicy, profileVersion.artifactPolicy);
   const { target, targetMetadata } = normalizeTarget(input.provider, input.target, profileVersion.targetPolicy);
   const attemptGroupId = normalizeAttemptGroupId(input.attemptGroupId);
+  const plan = getCurrentTestPlan(project, task.id);
+  const scope = plan ? regressionExecutionScope(project, plan) : { regressionSet: null, testcaseIds: [] };
+  const regressionSet = scope.regressionSet;
+  if (input.regressionSetId !== undefined) {
+    if (typeof input.regressionSetId !== 'string' || !input.regressionSetId.trim()) throw hostError('HOST_EXECUTION_INVALID', 'regressionSetId 无效');
+    if (!regressionSet || regressionSet.id !== input.regressionSetId) throw hostError('HOST_REGRESSION_STALE', '回归集已变化，请重新预览 Host 执行');
+  }
+  if (input.regressionSetVersion !== undefined) {
+    if (!Number.isInteger(input.regressionSetVersion) || input.regressionSetVersion <= 0) throw hostError('HOST_EXECUTION_INVALID', 'regressionSetVersion 必须是正整数');
+    if (!regressionSet || regressionSet.version !== input.regressionSetVersion) throw hostError('HOST_REGRESSION_STALE', '回归集版本已变化，请重新预览 Host 执行');
+  }
   const adapterId = `${input.provider}:${input.capability}`;
   return {
     projectId: project.id,
@@ -195,8 +221,15 @@ export function validateHostExecutionRequest(project, qualityTaskId, input = {})
     timeoutMs,
     artifactPolicy,
     expectedRevision: input.expectedRevision,
+    testcaseIds: [...scope.testcaseIds],
+    planTestcaseIds: [...(plan?.testcaseIds || [])],
+    ...(regressionSet ? {
+      regressionSetId: regressionSet.id,
+      regressionSetVersion: regressionSet.version,
+      regressionSet: structuredClone(regressionSet),
+    } : {}),
     ...(attemptGroupId ? { attemptGroupId } : {}),
-    provenance: requestProvenance(project, task, profile, profileVersion, input.provider, input.capability),
+    provenance: requestProvenance(project, task, profile, profileVersion, input.provider, input.capability, scope),
   };
 }
 
@@ -399,7 +432,7 @@ function normalizedProvenance(hostExecution, resultDigest) {
   if (hostExecution?.capability !== undefined) provenance.capability = hostExecution.capability;
   if (hostExecution?.resultDigest || resultDigest) provenance.hostResultDigest = hostExecution.resultDigest || resultDigest;
   provenance.hostExecutionId = boundedId(hostExecution.id, 'hostExecutionId');
-  return provenance;
+  return normalizeProvenance(provenance);
 }
 
 function baseHostExecution(project, normalizedRequest, adapterId) {

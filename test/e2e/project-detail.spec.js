@@ -1604,3 +1604,30 @@ test('阶段推荐技能会随界面语言切换为真实英文目录内容', as
     return rows.length === 3 && rows.every((row) => englishTitles.get(row.code) === row.title);
   }, { timeout: 15000 }).toBe(true);
 });
+
+test('archive action records an unverified archive without marking a quality release', async ({ page, request }) => {
+  const title = `归档界面项目-${Date.now()}`;
+  const created = await request.post('/api/projects', { data: { title, createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  const project = (await created.json()).project;
+  await page.goto('/');
+  await page.locator('.top-nav [data-view="board"]').click();
+  await page.locator('.card').filter({ hasText: title }).click();
+  await page.locator('[data-detail-tab="overview"]').click();
+  if (!(await page.locator('#project-overview-extra').evaluate((element) => element.open))) {
+    await page.locator('#project-overview-extra summary').click();
+  }
+  await page.locator('#ov-archive').click();
+  await page.getByRole('button', { name: '继续归档', exact: true }).click();
+  await page.getByRole('textbox', { name: '归档原因' }).fill('项目不再维护');
+  const transitionResponse = page.waitForResponse((response) => response.url().includes(`/api/projects/${project.id}/transition`) && response.request().method() === 'POST');
+  await page.locator('[data-input-ok]').click();
+  const response = await transitionResponse;
+  expect(response.status()).toBe(200);
+  await expect(page.locator('#project-detail-status')).toHaveText('已归档（未验证）');
+  const detail = await (await request.get(`/api/projects/${project.id}`)).json();
+  expect(detail.project.status).toBe('closed');
+  expect(detail.project.closure.mode).toBe('archive');
+  expect(detail.project.closure.verified).toBe(false);
+  expect(detail.project.closure.reason).toBe('项目不再维护');
+});

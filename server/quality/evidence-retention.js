@@ -25,6 +25,7 @@ function protectedEvidenceIds(project) {
   const latestGate = (project.gates || []).filter((gate) => gate.kind === 'computed').at(-1);
   for (const id of latestGate?.evidenceRefs || []) protectedIds.add(id);
   for (const check of latestGate?.checks || []) for (const id of check.evidenceRefs || []) protectedIds.add(id);
+  for (const execution of project.manualExecutions || []) for (const id of execution.evidenceRefs || []) protectedIds.add(id);
   return protectedIds;
 }
 
