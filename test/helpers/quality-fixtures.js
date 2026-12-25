@@ -16,6 +16,7 @@ export const makeProject = (overrides = {}) => ({
   executionProfiles: [],
   evidenceBundles: [],
   regressionSets: [],
+  manualExecutions: [],
   gates: [],
   defects: [],
   materials: [],

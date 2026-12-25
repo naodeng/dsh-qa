@@ -65,12 +65,44 @@ function buildWarnings(project, references, projectSets) {
   return warnings;
 }
 
+function manualExecutionsForTask(project, qualityTaskId) {
+  const plans = (project.testPlans || []).filter((plan) => plan.qualityTaskId === qualityTaskId);
+  const planIds = new Set(plans.map((plan) => plan.id));
+  const planTestcaseIds = new Set(plans.flatMap((plan) => plan.testcaseIds || []));
+  return (project.manualExecutions || [])
+    .filter((record) => record.qualityTaskId === qualityTaskId
+      || (record.planId && planIds.has(record.planId))
+      || (!record.qualityTaskId && !record.planId && planTestcaseIds.has(record.testcaseId)))
+    .map((record) => {
+      const testcase = (project.testcases || []).find((item) => item.id === record.testcaseId);
+      const currentDefinitionRevision = testcase?.definitionRevision ?? null;
+      return {
+        ...structuredClone(record),
+        stale: !testcase || record.definitionRevision !== currentDefinitionRevision,
+        currentDefinitionRevision,
+      };
+    })
+    .sort((left, right) => String(right.executedAt || '').localeCompare(String(left.executedAt || ''))
+      || String(left.id).localeCompare(String(right.id)));
+}
+
+function summarizeManualExecutions(records) {
+  const summary = { total: records.length, current: 0, stale: 0, passed: 0, failed: 0, blocked: 0, skipped: 0 };
+  for (const record of records) {
+    if (record.stale) summary.stale += 1;
+    else summary.current += 1;
+    if (record.result in summary) summary[record.result] += 1;
+  }
+  return summary;
+}
+
 export function buildDeliveryReport(project, gateId) {
   const rawGate = (project.gates || []).find((item) => item.id === gateId && item.kind === 'computed');
   if (!rawGate) throw new Error('计算门禁不存在');
   const gate = presentGate(rawGate);
   const { references, projectSets } = collectReferences(project, gate);
   const warnings = buildWarnings(project, references, projectSets);
+  const manualExecutions = manualExecutionsForTask(project, gate.qualityTaskId);
   return {
     gateId: gate.id,
     qualityTaskId: gate.qualityTaskId,
@@ -84,6 +116,8 @@ export function buildDeliveryReport(project, gateId) {
     ...(gate.effectiveAt ? { effectiveAt: gate.effectiveAt } : {}),
     evidenceRefs: references.evidence,
     references,
+    manualExecutions,
+    manualExecutionSummary: summarizeManualExecutions(manualExecutions),
     warnings,
   };
 }

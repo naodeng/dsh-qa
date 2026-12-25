@@ -66,6 +66,7 @@ function normalizeProject(p) {
   p.evidenceBundles ||= [];
   p.failureAnalyses ||= [];
   p.regressionSets ||= [];
+  p.manualExecutions ||= [];
   p.hostExecutions = Array.isArray(p.hostExecutions) ? p.hostExecutions : [];
   p.artifactCleanupJobs ||= [];
   return p;
@@ -139,6 +140,7 @@ export function createProject(fields = {}) {
     evidenceBundles: [],
     failureAnalyses: [],
     regressionSets: [],
+    manualExecutions: [],
     hostExecutions: [],
     artifactCleanupJobs: [],
     aiActive: false,

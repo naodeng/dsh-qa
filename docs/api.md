@@ -58,7 +58,10 @@
 
 | 方法与路径 | 请求/语义 | 成功 |
 | --- | --- | --- |
+| `POST /api/projects/:projectId/testcases` | 计划工作台新建用例：`{ title, priority?, preconditions?, steps?, expected?, target? }`；`definitionRevision` 从 1 开始，`target` 为工作区相对路径 | `201 { testcase }`；非法字段/优先级 `400` |
 | `PATCH /api/projects/:projectId/testcases/:testcaseId` | 仅 `{ expectedRevision, actorLabel?, title?, priority?, preconditions?, steps?, expected? }`；至少一个正文字段；`expectedRevision` 必须是当前 `definitionRevision` | `200 { testcase }`；旧版本 `409`，非法字段 `400` |
+| `POST /api/projects/:projectId/testcases/:testcaseId/manual-executions` | `{ expectedRevision, result: passed\|failed\|blocked\|skipped, resultTrust: "manual-attested", actorLabel, executedAt?, note?, evidenceRefs?, defectRefs?, planId? }`；必须显式确认人工可信等级，绑定当前用例正文版本和项目内引用 | `201 { manualExecution }`；版本冲突 `409`，缺用例 `404`，非法字段/引用 `400` |
+| `GET /api/projects/:projectId/manual-executions` | 可选 `testcaseId`、`qualityTaskId` 查询参数；只返回匹配的项目内人工记录 | `200 { manualExecutions }` |
 | `POST /api/projects/:projectId/test-plans` | 初始计划：`{ qualityTaskId, testcaseIds }`，非空且属于本项目；不允许 `profileId` | `201 { plan }`；已有计划 `409 QUALITY_TEST_PLAN_EXISTS` |
 | `POST /api/projects/:projectId/test-plans/:planId/review` | `{ expectedRevision, actorLabel }`；只有当前计划可评审 | `200 { plan }` |
 | `POST /api/projects/:projectId/test-plans/:planId/versions` | `{ expectedRevision, testcaseIds }`；只能从唯一当前版本派生，旧版本设为 `superseded` | `201 { plan }`；旧版本/重复版本冲突 `409` |
@@ -66,6 +69,8 @@
 | `POST /api/projects/:projectId/test-plans/:planId/runs` | `{ previewToken }`；一次性消费预览并排队本地运行 | `202 { run }`；过期 `409`，目标缺口 `400` |
 
 用例正文更新只在值实际变化时增加 `definitionRevision` 并追加 `definitionHistory`；已有历史不可覆盖。计划初始版本为 `draft`/`version: 1`，创建计划只写审计和 SSE，不自动评审。预览包含 `definitionDigest`、`testcaseTargets`（逐用例 `bound`/`missing-target`/`missing-file`/`invalid-target`/`outside-workspace`）、`unresolvedTestcaseIds` 和 `runnable`；存在目标缺口时预览可查看，但启动会被 `QUALITY_EXECUTION_TARGET_MISSING` 拒绝。
+
+人工执行记录独立于 `testruns`，`actorLabel` 和 `manual-attested` 都是操作者自报，不构成受控自动化或门禁通过。记录保存用例的 `definitionRevision`；正文变化后报告把旧记录标为 `stale`。交付报告返回 `manualExecutions` 和 `manualExecutionSummary`，其中 `result` 计数不会进入受控运行或门禁结论；人工记录引用的证据会阻止产物清理，缺证据/缺陷引用按项目内现有对象校验。
 
 ## 5. 执行配置、Host 执行和本地运行
 
@@ -138,4 +143,4 @@
 
 ## 10. 尚未实现的草案边界
 
-当前没有 HTTP 接口用于新建测试用例（DSH 侧使用 `testcase_add` 工具）、绑定用例与需求的额外编辑、计划删除、人工执行记录（TASK-014）、完整计划工作台（TASK-015）或例外读取时重算（TASK-019）。这些能力只有在对应任务实现并通过入口测试后才写入本契约；草案来源见 [Issue #27 需求](./quality-workbench/2026-12-11-testcase-update-test-plan-create-api-requirements.md) 与 [Backlog](./quality-workbench/backlog.md)。
+当前没有 HTTP 接口用于绑定用例与需求的额外编辑、计划删除，以及 M3/M4 仍在打开的跨入口集合操作。草案来源见 [Issue #27 需求](./quality-workbench/2026-12-11-testcase-update-test-plan-create-api-requirements.md) 与 [Backlog](./quality-workbench/backlog.md)。

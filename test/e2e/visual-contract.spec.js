@@ -583,3 +583,79 @@ test('English board cards localize the project kind', async ({ page, request }) 
   await expect(meta).not.toContainText('测试项目');
   await expect(meta).not.toContainText('迭代');
 });
+
+test('plan workbench stays within narrow widths and follows the dark theme', async ({ page, request }) => {
+  const title = `计划布局契约 ${Date.now()}`;
+  const created = await request.post('/api/projects', { data: { title, createWorkspace: false } });
+  expect(created.ok()).toBe(true);
+  const project = (await created.json()).project;
+  const taskResponse = await request.post(`/api/projects/${project.id}/quality-tasks`, { data: { title: '计划布局任务' } });
+  expect(taskResponse.ok()).toBe(true);
+  const task = (await taskResponse.json()).task;
+  const caseResponse = await request.post(`/api/projects/${project.id}/testcases`, {
+    data: { title: '窄屏下的计划用例', priority: 'P1', expected: '结果可判定' },
+  });
+  expect(caseResponse.ok()).toBe(true);
+  const testcase = (await caseResponse.json()).testcase;
+  const planResponse = await request.post(`/api/projects/${project.id}/test-plans`, {
+    data: { qualityTaskId: task.id, testcaseIds: [testcase.id] },
+  });
+  expect(planResponse.ok()).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.locator('.top-nav [data-view="board"]').click();
+  await page.locator('.card').filter({ hasText: title }).click();
+  await page.locator('#project-detail-tabs button[data-detail-tab="qualityTasks"]').click();
+  const workbench = page.locator('#plan-workbench');
+  await expect(workbench).toBeVisible();
+  const light = await workbench.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { color: style.color, background: style.backgroundColor };
+  });
+  await page.locator('#btn-settings').click();
+  await page.locator('#st-theme-dark').click();
+  await page.locator('#st-close').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.setViewportSize({ width: 1180, height: 900 });
+  const dark = await workbench.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      color: style.color,
+      background: style.backgroundColor,
+      overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+      right: element.getBoundingClientRect().right,
+      width: window.innerWidth,
+    };
+  });
+  expect(dark.overflow).toBeLessThanOrEqual(1180);
+  expect(dark.right).toBeLessThanOrEqual(1180);
+  expect(dark.color).not.toBe(light.color);
+  expect(dark.background).not.toBe(light.background);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const narrow = await workbench.evaluate((element) => {
+    const grid = element.querySelector('.plan-case-grid');
+    return {
+      overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+      right: element.getBoundingClientRect().right,
+      width: window.innerWidth,
+      columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+      controlsFit: [...element.querySelectorAll('button, select, input')].every((control) => control.getBoundingClientRect().right <= window.innerWidth + 1),
+    };
+  });
+  expect(narrow.overflow).toBeLessThanOrEqual(390);
+  expect(narrow.right).toBeLessThanOrEqual(390);
+  expect(narrow.columns).toBe(1);
+  expect(narrow.controlsFit).toBe(true);
+
+  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.evaluate(() => document.body.classList.remove('dsh-standalone'));
+  const embedded = await workbench.evaluate((element) => ({
+    overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    right: element.getBoundingClientRect().right,
+    width: window.innerWidth,
+  }));
+  expect(embedded.overflow).toBeLessThanOrEqual(1180);
+  expect(embedded.right).toBeLessThanOrEqual(1180);
+});

@@ -2859,6 +2859,220 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (state.drawerProject?.id === id) refreshDrawer(id).catch(() => {});
     if (state.view === 'project-detail' && state.detailProjectId === id) refreshProjectDetail(id).catch(() => {});
   }
+  function activeTestPlan(plans) {
+    const sorted = [...(plans || [])].sort((left, right) => Number(right.version || 0) - Number(left.version || 0) || String(right.createdAt || '').localeCompare(String(left.createdAt || '')));
+    return sorted.find((plan) => plan.status !== 'superseded') || sorted[0] || null;
+  }
+  function testPlanStatusLabel(status) {
+    return status === 'reviewed' ? localizedText('已评审', 'Reviewed') : status === 'superseded' ? localizedText('已替代', 'Superseded') : localizedText('草稿', 'Draft');
+  }
+  function manualResultLabel(result) {
+    return { passed: localizedText('通过', 'Passed'), failed: localizedText('失败', 'Failed'), blocked: localizedText('阻塞', 'Blocked'), skipped: localizedText('跳过', 'Skipped') }[result] || result;
+  }
+  function planWorkbenchMarkup(p, task, taskPlans) {
+    const activePlan = activeTestPlan(taskPlans);
+    const projectCases = p.testcases || [];
+    const plannedIds = new Set(activePlan?.testcaseIds || []);
+    const localProfiles = (p.executionProfiles || []).filter((profile) => profile.kind !== 'host' && !profile.disabled);
+    const planVersionsMarkup = taskPlans.length
+      ? `<div class="plan-version-list" aria-label="${localizedText('计划版本列表', 'Plan versions')}"><span class="li-sub">${localizedText('计划版本', 'Plan versions')}</span>${[...taskPlans].sort((left, right) => Number(right.version || 0) - Number(left.version || 0)).map((plan) => `<span class="badge ${plan.status === 'reviewed' ? 'verified' : plan.status === 'draft' ? 'warn' : ''}">v${esc(plan.version || 1)} · ${esc(testPlanStatusLabel(plan.status))}</span>`).join('')}</div>`
+      : '';
+    const scopeMarkup = projectCases.length
+      ? projectCases.map((testcase) => `<label class="plan-case-option"><input type="checkbox" name="plan-case" value="${esc(testcase.id)}" data-plan-case ${plannedIds.has(testcase.id) ? 'checked' : ''}/><span><b data-user-content>${esc(testcase.title || testcase.id)}</b><small>v${esc(testcase.definitionRevision || 1)} · ${esc(testcase.priority || 'P2')} · ${esc(testcase.target || localizedText('未绑定目标', 'No target'))}</small></span></label>`).join('')
+      : `<div class="li-sub">${localizedText('还没有测试用例。先新建用例，再选择计划范围。', 'No test cases yet. Create a case before selecting the plan scope.')}</div>`;
+    const currentCases = activePlan ? (activePlan.testcaseIds || []).map((id) => projectCases.find((item) => item.id === id)).filter(Boolean) : [];
+    const caseRows = currentCases.map((testcase) => `<article class="list-item plan-case-row" data-plan-testcase-id="${esc(testcase.id)}"><div class="li-title"><span data-user-content>${esc(testcase.title || testcase.id)}</span> <span class="badge">v${esc(testcase.definitionRevision || 1)}</span></div><p class="li-sub">${localizedText('优先级', 'Priority')} ${esc(testcase.priority || 'P2')} · ${esc(testcase.target || localizedText('未绑定目标（可人工执行）', 'No target (manual result available)'))}</p><div class="plan-case-actions"><button class="btn sm" type="button" data-plan-edit-case="${esc(testcase.id)}">${localizedText('编辑正文', 'Edit definition')}</button><button class="btn sm" type="button" data-plan-manual-case="${esc(testcase.id)}">${localizedText('记录人工结果', 'Record manual result')}</button></div></article>`).join('');
+    const manualRecords = (p.manualExecutions || [])
+      .filter((record) => record.qualityTaskId === task.id || (activePlan && (activePlan.testcaseIds || []).includes(record.testcaseId)))
+      .slice()
+      .sort((left, right) => String(right.executedAt || right.createdAt || '').localeCompare(String(left.executedAt || left.createdAt || '')) || String(right.id || '').localeCompare(String(left.id || '')))
+      .slice(0, 6);
+    const manualMarkup = manualRecords.length
+      ? manualRecords.map((record) => {
+        const testcase = projectCases.find((item) => item.id === record.testcaseId);
+        const stale = !testcase || record.definitionRevision !== testcase.definitionRevision;
+        return `<div class="list-item plan-manual-row" data-manual-result-id="${esc(record.id)}"><div class="li-title"><span data-user-content>${esc(testcase?.title || record.testcaseId)}</span> <span class="badge">${localizedText('人工', 'Manual')}</span><span class="badge ${record.result === 'failed' || record.result === 'blocked' ? 'warn' : 'verified'}">${esc(manualResultLabel(record.result))}</span>${stale ? `<span class="badge warn">${localizedText('旧版本', 'Stale')}</span>` : ''}</div><p class="li-sub">${esc(record.actorLabel || localizedText('未署名', 'Unattributed'))} · ${esc(fmtTime(record.executedAt || record.createdAt))}${record.note ? ` · <span data-user-content>${esc(record.note)}</span>` : ''}</p></div>`;
+      }).join('')
+      : `<div class="li-sub">${localizedText('暂无人工执行记录。人工结果是自报记录，不计入受控自动化运行。', 'No manual executions yet. Manual results are self-reported and never counted as controlled automation.')}</div>`;
+    const reviewed = activePlan?.status === 'reviewed';
+    const hasCases = Boolean(activePlan);
+    const canPreview = Boolean(reviewed && localProfiles.length);
+    const profileOptions = localProfiles.map((profile) => `<option value="${esc(profile.id)}">${esc(profile.name)} · v${esc(profile.currentVersion || profile.version || 1)}</option>`).join('');
+    const runNote = !activePlan
+      ? localizedText('先创建并评审测试计划，再选择本地执行配置。', 'Create and review a test plan before choosing a local execution profile.')
+      : !reviewed
+        ? localizedText('当前计划还是草稿。评审后才能生成运行预览。', 'This plan is still a draft. Review it before previewing a run.')
+        : !localProfiles.length
+          ? localizedText('还没有本地执行配置，请在下方“执行配置”新建。', 'No local execution profile yet. Create one in Execution profiles below.')
+          : localizedText('预览会核对计划版本、执行配置、用例定义和目标。', 'The preview checks the plan version, profile, testcase definitions, and targets.');
+    return `<section class="detail-card plan-workbench" id="plan-workbench" data-plan-workbench data-task-id="${esc(task.id)}">
+      <div class="detail-card-head"><div><h3>${localizedText('测试计划与执行', 'Test plan & execution')}</h3><p class="field-note">${localizedText('在界面完成用例范围、正文、评审、版本和目标核对；受控自动化与人工结果分开记录。', 'Manage scope, definitions, review, versions, and targets here. Controlled automation and manual results stay separate.')}</p></div><button class="btn sm" type="button" data-plan-new-case>＋ ${localizedText('新建用例', 'New case')}</button></div>
+      ${planVersionsMarkup}
+      <div class="plan-actions plan-review-row">${hasCases ? `<span class="badge ${activePlan.status === 'reviewed' ? 'verified' : 'warn'}">${localizedText('当前计划', 'Current plan')} v${esc(activePlan.version || 1)} · ${esc(testPlanStatusLabel(activePlan.status))}</span>${activePlan.status === 'reviewed' ? `<span class="li-sub">${localizedText('评审人', 'Reviewed by')} ${esc(activePlan.reviewedBy || '')}${activePlan.reviewedAt ? ` · ${esc(fmtTime(activePlan.reviewedAt))}` : ''}</span>` : `<button class="btn sm" type="button" data-plan-review>${localizedText('评审计划', 'Review plan')}</button>`}` : `<span class="badge">${localizedText('尚无测试计划', 'No test plan yet')}</span>`}</div>
+      <form class="plan-scope-form" data-plan-scope-form>
+        <fieldset class="plan-scope-set"><legend>${localizedText('用例范围', 'Test case scope')}</legend><div class="plan-case-grid">${scopeMarkup}</div></fieldset>
+        <div class="plan-actions"><button class="btn primary sm" type="submit">${hasCases ? localizedText('保存范围并创建新版本', 'Save scope as new version') : localizedText('创建初始计划', 'Create initial plan')}</button></div>
+      </form>
+      ${hasCases ? `<div class="plan-case-list"><h4>${localizedText('当前计划用例', 'Cases in the current plan')}</h4>${caseRows || `<div class="li-sub">${localizedText('当前计划没有用例，请调整范围并保存新版本。', 'This plan has no cases. Adjust the scope and save a new version.')}</div>`}</div>` : ''}
+      <div class="plan-run-box"><h4>${localizedText('受控自动化', 'Controlled automation')}</h4><div class="plan-actions"><label class="li-sub" for="plan-profile-select">${localizedText('本地执行配置', 'Local execution profile')}</label><select id="plan-profile-select" name="plan-profile" ${localProfiles.length ? '' : 'disabled'}>${profileOptions || `<option>${localizedText('请先新建执行配置', 'Create an execution profile first')}</option>`}</select><button class="btn primary sm" type="button" data-plan-run-preview ${canPreview ? '' : 'disabled'}>${localizedText('生成运行预览', 'Preview run')}</button></div><p class="field-note">${runNote}</p><div class="plan-preview" id="plan-run-preview" hidden></div></div>
+      <div class="plan-manual"><h4>${localizedText('人工执行记录', 'Manual execution records')}</h4>${manualMarkup}</div>
+    </section>`;
+  }
+  function bindPlanWorkbench(body, project, task, taskPlans) {
+    const section = $('#plan-workbench', body);
+    if (!section) return;
+    const activePlan = activeTestPlan(taskPlans);
+    const reload = () => refreshAfterMutation(project.id);
+    const scopeForm = $('[data-plan-scope-form]', section);
+    scopeForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const ids = $$('[data-plan-case]:checked', section).map((input) => input.value);
+      if (!ids.length) return toast(localizedText('至少选择一个用例。', 'Select at least one test case.'), 'err');
+      const submit = $('button[type="submit"]', scopeForm);
+      if (submit) submit.disabled = true;
+      try {
+        if (activePlan) {
+          await api(`api/projects/${project.id}/test-plans/${activePlan.id}/versions`, { method: 'POST', body: { expectedRevision: activePlan.version, testcaseIds: ids } });
+          toast(localizedText('已保存为新的计划版本', 'Saved as a new plan version'), 'ok');
+        } else {
+          await api(`api/projects/${project.id}/test-plans`, { method: 'POST', body: { qualityTaskId: task.id, testcaseIds: ids } });
+          toast(localizedText('测试计划已创建', 'Test plan created'), 'ok');
+        }
+        await reload();
+      } catch (error) {
+        toast(error.message, 'err');
+        if (submit) submit.disabled = false;
+      }
+    });
+    $('[data-plan-review]', section)?.addEventListener('click', async () => {
+      if (!activePlan) return;
+      const actor = await inputAction(localizedText('请填写评审人标签。该标签由操作者自报。', 'Who reviewed the plan? This label is self-reported.'), { title: localizedText('评审测试计划', 'Review test plan'), label: localizedText('评审人', 'Reviewer') });
+      if (actor === null) return;
+      if (!actor.trim()) return toast(localizedText('评审人不能为空。', 'Enter a reviewer label.'), 'err');
+      try {
+        await api(`api/projects/${project.id}/test-plans/${activePlan.id}/review`, { method: 'POST', body: { expectedRevision: activePlan.version, actorLabel: actor.trim() } });
+        toast(localizedText('测试计划已评审', 'Test plan reviewed'), 'ok');
+        await reload();
+      } catch (error) { toast(error.message, 'err'); }
+    });
+    $('[data-plan-new-case]', section)?.addEventListener('click', () => openNewPlanTestCaseModal(project));
+    $$('[data-plan-edit-case]', section).forEach((button) => button.addEventListener('click', () => {
+      const testcase = (project.testcases || []).find((item) => item.id === button.dataset.planEditCase);
+      if (testcase) openTestCaseEditor(project, testcase);
+    }));
+    $$('[data-plan-manual-case]', section).forEach((button) => button.addEventListener('click', () => {
+      const testcase = (project.testcases || []).find((item) => item.id === button.dataset.planManualCase);
+      if (testcase) openManualExecutionModal(project, testcase, activePlan);
+    }));
+    $('[data-plan-run-preview]', section)?.addEventListener('click', async () => {
+      if (!activePlan) return;
+      const profileId = $('#plan-profile-select', section)?.value;
+      if (!profileId) return toast(localizedText('请选择本地执行配置。', 'Choose a local execution profile.'), 'err');
+      const button = $('[data-plan-run-preview]', section);
+      if (button) button.disabled = true;
+      try {
+        const result = await api(`api/projects/${project.id}/test-plans/${activePlan.id}/run-preview`, { method: 'POST', body: { profileId } });
+        renderPlanRunPreview(section, project, activePlan, result.preview);
+      } catch (error) { toast(error.message, 'err'); }
+      finally { if (button) button.disabled = false; }
+    });
+    bindPlanRunPreview(section, project, activePlan);
+  }
+  function bindPlanRunPreview(section, project, activePlan) {
+    const box = $('#plan-run-preview', section);
+    if (!box) return;
+    const boxButton = box.querySelector('[data-plan-run-start]');
+    if (!boxButton) return;
+    boxButton.addEventListener('click', async () => {
+      boxButton.disabled = true;
+      try {
+        const result = await api(`api/projects/${project.id}/test-plans/${activePlan.id}/runs`, { method: 'POST', body: { previewToken: boxButton.dataset.planRunToken } });
+        toast(localizedText(`本地运行已排队：${result.run.status}`, `Local run queued: ${result.run.status}`), 'ok');
+        await refreshAfterMutation(project.id);
+      } catch (error) {
+        toast(error.message, 'err');
+        boxButton.disabled = false;
+      }
+    });
+  }
+  function planTargetStatusLabel(status) {
+    return {
+      bound: localizedText('目标就绪', 'Target ready'),
+      'missing-target': localizedText('未绑定目标', 'Missing target'),
+      'invalid-target': localizedText('目标无效', 'Invalid target'),
+      'missing-file': localizedText('目标文件不存在', 'Target file missing'),
+      'outside-workspace': localizedText('目标超出工作区', 'Outside workspace'),
+      changed: localizedText('定义已变化', 'Definition changed'),
+    }[status] || status;
+  }
+  function renderPlanRunPreview(section, project, activePlan, preview) {
+    const box = $('#plan-run-preview', section);
+    if (!box) return;
+    const cases = preview.testcaseTargets || [];
+    const rows = cases.map((entry) => {
+      const testcase = (project.testcases || []).find((item) => item.id === entry.testcaseId);
+      return `<li><b data-user-content>${esc(testcase?.title || entry.testcaseId)}</b> · ${esc(planTargetStatusLabel(entry.status || (entry.target ? 'ready' : 'missing')))}${entry.target ? ` · <code>${esc(entry.target)}</code>` : ''}${entry.reason ? ` · ${esc(entry.reason)}` : ''}</li>`;
+    }).join('');
+    const unresolved = (preview.unresolvedTestcaseIds || []).length;
+    box.hidden = false;
+    box.innerHTML = `<div class="plan-actions"><b>${localizedText('运行预览', 'Run preview')} · v${esc(activePlan.version || 1)}</b><span class="badge ${preview.runnable ? 'verified' : 'warn'}">${preview.runnable ? localizedText('可运行', 'Runnable') : localizedText('存在缺口', 'Blocked')}</span></div><p class="field-note">${localizedText('定义摘要', 'Definition digest')} <code>${esc(String(preview.definitionDigest || '').slice(0, 12))}</code>${preview.profileVersion ? ` · ${localizedText('配置版本', 'Profile')} v${esc(preview.profileVersion)}` : ''}${unresolved ? ` · ${unresolved} ${localizedText('个缺口', 'gaps')}` : ''}</p><ul>${rows || `<li>${localizedText('计划没有逐用例目标记录。', 'No per-case targets were recorded for this plan.')}</li>`}</ul>${preview.runnable ? `<div class="plan-actions"><button class="btn primary sm" type="button" data-plan-run-start data-plan-run-token="${esc(preview.previewToken)}">${localizedText('开始本地运行', 'Start local run')}</button></div>` : `<p class="li-sub">${localizedText('补齐缺失目标并重新生成预览后才能开始运行。', 'Fix missing targets and preview again before starting a run.')}</p>`}`;
+    bindPlanRunPreview(section, project, activePlan);
+  }
+  function openTestCaseEditor(project, testcase) {
+    const priorityOptions = ['P0', 'P1', 'P2', 'P3'].map((priority) => `<option value="${priority}" ${priority === (testcase.priority || 'P2') ? 'selected' : ''}>${priority}</option>`).join('');
+    const modal = modalShell(localizedText('编辑用例正文', 'Edit testcase definition'), localizedText(`当前为 v${testcase.definitionRevision || 1}；保存后会生成新的正文版本。`, `Current version v${testcase.definitionRevision || 1}; saving creates a new definition version.`), `<form class="plan-modal-form" id="plan-case-edit-form"><div class="field"><label for="pc-title">${localizedText('用例标题', 'Case title')}</label><input id="pc-title" name="title" required value="${esc(testcase.title || '')}"/></div><div class="field"><label for="pc-priority">${localizedText('优先级', 'Priority')}</label><select id="pc-priority" name="priority">${priorityOptions}</select></div><div class="field"><label for="pc-preconditions">${localizedText('前置条件', 'Preconditions')}</label><textarea id="pc-preconditions" name="preconditions" rows="2">${esc(testcase.preconditions || '')}</textarea></div><div class="field"><label for="pc-steps">${localizedText('执行步骤', 'Steps')}</label><textarea id="pc-steps" name="steps" rows="4">${esc(testcase.steps || '')}</textarea></div><div class="field"><label for="pc-expected">${localizedText('预期结果', 'Expected result')}</label><textarea id="pc-expected" name="expected" rows="3">${esc(testcase.expected || '')}</textarea></div><div class="field"><label for="pc-actor">${localizedText('操作者标签（自报，可选）', 'Operator label (self-reported, optional)')}</label><input id="pc-actor" name="actorLabel" value=""/></div><p class="field-note">${localizedText('执行目标由当前用例绑定决定；正文更新后旧计划版本不能继续借用当前运行结论。', 'The execution target stays as currently bound. After a definition change, old plan versions cannot reuse a current run conclusion.')}</p><div class="modal-foot"><button class="btn" type="button" data-plan-modal-cancel>${localizedText('取消', 'Cancel')}</button><button class="btn primary" type="submit">${localizedText('保存正文', 'Save definition')}</button></div></form>`, true);
+    $('[data-plan-modal-cancel]', modal).addEventListener('click', closeModal);
+    const form = $('#plan-case-edit-form', modal);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const data = new FormData(form);
+      const payload = { expectedRevision: testcase.definitionRevision || 1, title: String(data.get('title') || '').trim(), priority: data.get('priority'), preconditions: data.get('preconditions') || '', steps: data.get('steps') || '', expected: data.get('expected') || '' };
+      if (String(data.get('actorLabel') || '').trim()) payload.actorLabel = String(data.get('actorLabel')).trim();
+      try {
+        await api(`api/projects/${project.id}/testcases/${encodeURIComponent(testcase.id)}`, { method: 'PATCH', body: payload });
+        closeModal();
+        await refreshAfterMutation(project.id);
+        toast(localizedText('用例正文已更新', 'Testcase definition updated'), 'ok');
+      } catch (error) { toast(error.message, 'err'); }
+    });
+  }
+  function openManualExecutionModal(project, testcase, plan) {
+    const modal = modalShell(localizedText('记录人工执行结果', 'Record manual execution'), localizedText(`用例 v${testcase.definitionRevision || 1}。人工结果是自报记录，不是受控自动化运行或证据。`, `Testcase v${testcase.definitionRevision || 1}. Manual results are self-reported, not controlled automation or evidence.`), `<form class="plan-modal-form" id="plan-manual-form"><div class="field"><label for="pm-result">${localizedText('实际结果', 'Actual result')}</label><select id="pm-result" name="result" required><option value="passed">${localizedText('通过', 'Passed')}</option><option value="failed">${localizedText('失败', 'Failed')}</option><option value="blocked">${localizedText('阻塞', 'Blocked')}</option><option value="skipped">${localizedText('跳过', 'Skipped')}</option></select></div><div class="field"><label for="pm-actor">${localizedText('执行人标签（自报）', 'Tester label (self-reported)')}</label><input id="pm-actor" name="actorLabel" required autocomplete="off" spellcheck="false" value=""/></div><div class="field"><label for="pm-note">${localizedText('备注', 'Note')}</label><textarea id="pm-note" name="note" rows="3" maxlength="4000"></textarea></div><div class="field"><label for="pm-evidence">${localizedText('证据 ID（逗号分隔，可选）', 'Evidence IDs (comma-separated, optional)')}</label><input id="pm-evidence" name="evidenceRefs" autocomplete="off" spellcheck="false" value=""/></div><div class="field"><label for="pm-defects">${localizedText('缺陷 ID（逗号分隔，可选）', 'Defect IDs (comma-separated, optional)')}</label><input id="pm-defects" name="defectRefs" autocomplete="off" spellcheck="false" value=""/></div><div class="field plan-attest-field"><label class="plan-attest-label" for="pm-attest"><input id="pm-attest" name="attest" type="checkbox" required/>${localizedText('我确认这是一条人工自报记录（manual-attested），不替代受控自动化或质量门禁证据。', 'I confirm this is a manual-attested record and does not replace controlled automation or gate evidence.')}</label></div><div class="modal-foot"><button class="btn" type="button" data-plan-modal-cancel>${localizedText('取消', 'Cancel')}</button><button class="btn primary" type="submit">${localizedText('保存人工结果', 'Save manual result')}</button></div></form>`, true);
+    $('[data-plan-modal-cancel]', modal).addEventListener('click', closeModal);
+    const form = $('#plan-manual-form', modal);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const data = new FormData(form);
+      const splitRefs = (value) => String(value || '').split(/[\s,，]+/).map((item) => item.trim()).filter(Boolean);
+      const actorLabel = String(data.get('actorLabel') || '').trim();
+      if (!actorLabel) return toast(localizedText('请填写执行人标签。', 'Enter a tester label.'), 'err');
+      try {
+        await api(`api/projects/${project.id}/testcases/${encodeURIComponent(testcase.id)}/manual-executions`, { method: 'POST', body: { expectedRevision: testcase.definitionRevision || 1, result: data.get('result'), resultTrust: 'manual-attested', actorLabel, executedAt: new Date().toISOString(), note: String(data.get('note') || ''), evidenceRefs: splitRefs(data.get('evidenceRefs')), defectRefs: splitRefs(data.get('defectRefs')), ...(plan?.id ? { planId: plan.id } : {}) } });
+        closeModal();
+        await refreshAfterMutation(project.id);
+        toast(localizedText('人工执行结果已记录', 'Manual execution recorded'), 'ok');
+      } catch (error) { toast(error.message, 'err'); }
+    });
+  }
+  function openNewPlanTestCaseModal(project) {
+    const modal = modalShell(localizedText('新建测试用例', 'New test case'), localizedText('先创建一个可执行、预期可判定的用例，然后回到计划工作台选择范围。', 'Create an executable case with a decidable expected result, then select it in the plan workbench.'), `<form class="plan-modal-form" id="plan-new-case-form"><div class="field"><label for="pn-title">${localizedText('用例标题', 'Case title')}</label><input id="pn-title" name="title" required value=""/></div><div class="field"><label for="pn-priority">${localizedText('优先级', 'Priority')}</label><select id="pn-priority" name="priority"><option value="P0">P0</option><option value="P1">P1</option><option value="P2" selected>P2</option><option value="P3">P3</option></select></div><div class="field"><label for="pn-target">${localizedText('执行目标（项目工作区相对路径，可选）', 'Execution target (workspace-relative path, optional)')}</label><input id="pn-target" name="target" placeholder="test/fixtures/runner/pass.fixture.mjs" autocomplete="off" spellcheck="false" value=""/></div><div class="field"><label for="pn-preconditions">${localizedText('前置条件', 'Preconditions')}</label><textarea id="pn-preconditions" name="preconditions" rows="2"></textarea></div><div class="field"><label for="pn-steps">${localizedText('执行步骤', 'Steps')}</label><textarea id="pn-steps" name="steps" rows="4"></textarea></div><div class="field"><label for="pn-expected">${localizedText('预期结果', 'Expected result')}</label><textarea id="pn-expected" name="expected" rows="3"></textarea></div><div class="modal-foot"><button class="btn" type="button" data-plan-modal-cancel>${localizedText('取消', 'Cancel')}</button><button class="btn primary" type="submit">${localizedText('创建用例', 'Create case')}</button></div></form>`, true);
+    $('[data-plan-modal-cancel]', modal).addEventListener('click', closeModal);
+    const form = $('#plan-new-case-form', modal);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const data = new FormData(form);
+      const payload = { title: String(data.get('title') || '').trim(), priority: data.get('priority'), target: String(data.get('target') || '').trim(), preconditions: String(data.get('preconditions') || ''), steps: String(data.get('steps') || ''), expected: String(data.get('expected') || '') };
+      try {
+        await api(`api/projects/${project.id}/testcases`, { method: 'POST', body: payload });
+        closeModal();
+        await refreshAfterMutation(project.id);
+        toast(localizedText('测试用例已创建', 'Test case created'), 'ok');
+      } catch (error) { toast(error.message, 'err'); }
+    });
+  }
   function renderQualityTasks(body, p) {
     const allTasks = [...(p.qualityTasks || [])];
     const confirmationTaskIds = new Set((state.detailActionQueue || []).filter((item) => item.kind === 'quality_task_confirm').map((item) => item.entityId || item.target?.entityId).filter(Boolean));
@@ -2995,6 +3209,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     }
     $('#quality-task-detail', body)?.insertAdjacentHTML('beforeend', hostSection);
     $('.execution-card:not(.host-execution-card) .list', body).innerHTML = (p.executionProfiles || []).filter((profile) => profile.kind !== 'host').map((profile) => `<div class="list-item"><div class="li-title">${esc(profile.name)} · v${profile.currentVersion || profile.version || 1}</div></div>`).join('') || emptyHtml(localizedText('暂无执行配置', 'No execution profiles'));
+    if (selectedTask) {
+      const planMarkup = planWorkbenchMarkup(p, selectedTask, taskPlans);
+      $('.quality-regression-tools', body)?.insertAdjacentHTML('beforebegin', planMarkup);
+      bindPlanWorkbench(body, p, selectedTask, taskPlans);
+    }
     const runHostExecution = async (profile, qualityTaskId, targetValue, capability, action = 'start', card) => {
       const task = tasks.find((item) => item.id === qualityTaskId);
       if (!task) return toast(localizedText('请先创建质量任务。', 'Create a quality task first.'), 'err');

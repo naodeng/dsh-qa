@@ -100,3 +100,44 @@ test('reports the effective exception state while preserving original checks', (
   assert.equal(expiredReport.verdict, 'BLOCK');
   assert.equal(expiredReport.checks[0].waived, false);
 });
+
+test('reports manual executions separately from controlled automation and marks stale definitions', () => {
+  const base = {
+    projectId: 'project_manual_report',
+    qualityTaskId: 'task_manual_report',
+    planId: 'plan_manual_report',
+    testcaseId: 'tc_manual_report',
+    resultTrust: 'manual-attested',
+    actorLabel: '张测试',
+    evidenceRefs: [],
+    defectRefs: [],
+  };
+  const project = makeProject({
+    testPlans: [{ id: 'plan_manual_report', qualityTaskId: 'task_manual_report', testcaseIds: ['tc_manual_report'] }],
+    testcases: [{ id: 'tc_manual_report', definitionRevision: 2 }],
+    manualExecutions: [
+      { ...base, id: 'manual_current', definitionRevision: 2, result: 'passed', executedAt: '2026-12-25T11:00:00.000Z' },
+      { ...base, id: 'manual_stale', definitionRevision: 1, result: 'failed', executedAt: '2026-12-25T10:00:00.000Z' },
+      { ...base, id: 'manual_other_task', qualityTaskId: 'other_task', planId: 'other_plan', definitionRevision: 2, result: 'passed', executedAt: '2026-12-25T12:00:00.000Z' },
+    ],
+    gates: [makeGate({ id: 'gate_manual_report', qualityTaskId: 'task_manual_report', kind: 'computed', verdict: 'PASS', checks: [] })],
+  });
+
+  const report = buildDeliveryReport(project, 'gate_manual_report');
+  assert.equal(report.verdict, 'PASS');
+  assert.deepEqual(report.manualExecutions.map((item) => item.id), ['manual_current', 'manual_stale']);
+  assert.equal(report.manualExecutions[0].stale, false);
+  assert.equal(report.manualExecutions[1].stale, true);
+  assert.equal(report.manualExecutions[1].currentDefinitionRevision, 2);
+  assert.deepEqual(report.manualExecutionSummary, {
+    total: 2,
+    current: 1,
+    stale: 1,
+    passed: 1,
+    failed: 1,
+    blocked: 0,
+    skipped: 0,
+  });
+  assert.deepEqual(report.warnings, []);
+  assert.deepEqual(report.evidenceRefs, []);
+});

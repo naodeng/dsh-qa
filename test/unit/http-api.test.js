@@ -855,6 +855,117 @@ test('testcase PATCH updates only definition fields with optimistic concurrency'
   })).status, 404);
 });
 
+test('manual execution API records attested results and validates references', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '人工执行 API 项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const task = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '人工执行任务' }),
+  })).json()).task;
+  const project = store.getProject(projectId);
+  project.testcases.push({ id: 'tc_manual_api', title: '手动验证支付失败重试', definitionRevision: 1 });
+  project.testPlans.push({ id: 'plan_manual_api', qualityTaskId: task.id, version: 1, testcaseIds: ['tc_manual_api'], status: 'reviewed' });
+  project.evidenceBundles.push({ id: 'ev_manual_api', state: 'ready', integrity: 'verified' });
+  project.defects.push({ id: 'def_manual_api', status: 'open' });
+  const endpoint = `${base}/api/projects/${projectId}/testcases/tc_manual_api/manual-executions`;
+  const record = (body) => fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const valid = {
+    expectedRevision: 1,
+    result: 'failed',
+    resultTrust: 'manual-attested',
+    actorLabel: '张测试',
+    executedAt: '2026-12-25T10:00:00.000Z',
+    note: '支付失败后再次支付会出现重复订单',
+    evidenceRefs: ['ev_manual_api'],
+    defectRefs: ['def_manual_api'],
+    planId: 'plan_manual_api',
+  };
+
+  const savedResponse = await record(valid);
+  assert.equal(savedResponse.status, 201);
+  const saved = (await savedResponse.json()).manualExecution;
+  assert.equal(saved.projectId, projectId);
+  assert.equal(saved.qualityTaskId, task.id);
+  assert.equal(saved.planId, 'plan_manual_api');
+  assert.equal(saved.testcaseId, 'tc_manual_api');
+  assert.equal(saved.definitionRevision, 1);
+  assert.equal(saved.result, 'failed');
+  assert.equal(saved.resultTrust, 'manual-attested');
+  assert.equal(saved.actorLabel, '张测试');
+  assert.equal(saved.executedAt, '2026-12-25T10:00:00.000Z');
+  assert.deepEqual(saved.evidenceRefs, ['ev_manual_api']);
+  assert.deepEqual(saved.defectRefs, ['def_manual_api']);
+  assert.equal(project.manualExecutions.length, 1);
+  assert.ok(events.some((event) => event.type === 'quality.manual-execution.updated' && event.payload.entityId === saved.id));
+
+  for (const invalid of [
+    { ...valid, resultTrust: undefined },
+    { ...valid, result: 'unknown' },
+    { ...valid, actorLabel: ' ' },
+    { ...valid, evidenceRefs: ['missing_evidence'] },
+    { ...valid, unexpected: true },
+  ]) {
+    const response = await record(Object.fromEntries(Object.entries(invalid).filter(([, value]) => value !== undefined)));
+    assert.equal(response.status, 400, JSON.stringify(invalid));
+  }
+  const stale = await record({ ...valid, expectedRevision: 2 });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, 'QUALITY_REVISION_CONFLICT');
+  assert.equal((await fetch(`${base}/api/projects/${projectId}/testcases/missing/manual-executions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(valid),
+  })).status, 404);
+
+  const listed = await (await fetch(`${base}/api/projects/${projectId}/manual-executions?testcaseId=tc_manual_api`)).json();
+  assert.deepEqual(listed.manualExecutions.map((item) => item.id), [saved.id]);
+  const unrelated = await (await fetch(`${base}/api/projects/${projectId}/manual-executions?qualityTaskId=other`)).json();
+  assert.deepEqual(unrelated.manualExecutions, []);
+});
+
+test('testcase creation API creates a versioned definition for the plan workbench', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '计划工作台新建用例项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const endpoint = `${base}/api/projects/${projectId}/testcases`;
+  const create = (body) => fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  const valid = {
+    title: '支付失败后重试',
+    priority: 'P1',
+    preconditions: '账户已登录',
+    steps: '提交订单\n模拟支付失败\n重新发起支付',
+    expected: '订单只创建一次，支付最终成功',
+    target: 'test/fixtures/runner/pass.fixture.mjs',
+  };
+  const response = await create(valid);
+  assert.equal(response.status, 201);
+  const testcase = (await response.json()).testcase;
+  assert.equal(testcase.title, valid.title);
+  assert.equal(testcase.definitionRevision, 1);
+  assert.deepEqual(testcase.definitionHistory, []);
+  assert.equal(testcase.priority, 'P1');
+  assert.equal(testcase.target, valid.target);
+  assert.deepEqual(testcase.planIds, []);
+  assert.ok(events.some((event) => event.type === 'quality.testcase.updated' && event.payload.entityId === testcase.id));
+  assert.ok(store.getProject(projectId).testcases.some((item) => item.id === testcase.id));
+
+  for (const invalid of [
+    { ...valid, title: ' ' },
+    { ...valid, priority: 'P9' },
+    { ...valid, steps: 2 },
+    { ...valid, target: 3 },
+    { ...valid, unexpected: true },
+  ]) {
+    assert.equal((await create(invalid)).status, 400, JSON.stringify(invalid));
+  }
+  assert.equal((await fetch(`${base}/api/projects/missing/testcases`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(valid),
+  })).status, 404);
+});
+
 test('test plan API creates one initial draft for a quality task', async () => {
   const created = await (await fetch(`${base}/api/projects`, {
     method: 'POST', headers: { 'content-type': 'application/json' },

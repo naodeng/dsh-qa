@@ -35,8 +35,8 @@
 | QA-007 初始计划 | P0 VERIFIED | #27 已有领域函数，缺 HTTP 入口。让新任务能建立计划 | M2 TASK-011 |
 | QA-008 自动化目标 | P0 VERIFIED | 混合目标会漏跑。让未执行范围可见 | M2 TASK-012 |
 | QA-009 用例与证据 | P0 VERIFIED | #27 缺用例版本摘要。编辑后阻止复用过期结果 | M2 TASK-013 |
-| QA-010 人工执行 | P1 PARTIAL | 用例状态不能说明谁在何时验证了哪个版本。补齐记录 | M2 TASK-014 |
-| QA-011 计划工作台 | P1 PARTIAL | 部分步骤依赖 API。让 QA 在界面完成计划与执行 | M2 TASK-015 |
+| QA-010 人工执行 | P1 VERIFIED | 用例状态不能说明谁在何时验证了哪个版本。补齐记录 | M2 TASK-014 |
+| QA-011 计划工作台 | P1 VERIFIED | 部分步骤依赖 API。让 QA 在界面完成计划与执行 | M2 TASK-015 |
 | QA-012 回归执行 | P1 PARTIAL | 门禁检查回归版本但运行未记录。支持重跑恢复 | M3 TASK-016 |
 | QA-013 范围选择 | P1 PARTIAL | 当前自动集取项目全部用例。解释选择与降级依据 | M3 TASK-017 |
 | QA-014 项目结项 | P1 PARTIAL | 任务门禁与项目结项规则不同。区分归档与质量放行 | M3 TASK-018 |
@@ -116,8 +116,8 @@
 | TASK-011 初始计划 API | P0 | DONE | TASK-004、TASK-009 | POST /api/projects/:projectId/test-plans 校验归属、非空、去重，保存审计与事件 | http-api 验证 201 draft v1、空集 400、越界 404、重复 409，未经评审禁止预览 <br>**2026-12-25 DONE**：POST 初始计划 API 覆盖 201 draft v1、400/404/409、去重、审计与 SSE。 |
 | TASK-012 自动化目标 | P0 | DONE | TASK-009、TASK-011 | execution-profile、test-runner 分开维护目标绑定和正文，统一 cwd 与真实文件解析 | execution-profile、test-runner 验证混合目标逐条显示缺口，文件通过不等于所有用例通过 <br>**2026-12-25 DONE**：逐用例目标解析与 cwd 真实文件校验；预览显示缺口并阻止部分运行。 |
 | TASK-013 正文摘要 | P0 | DONE | TASK-005、TASK-010、TASK-012 | 选中用例 ID、版本、正文与目标稳定摘要贯通预览、启动、运行、证据和门禁 | test-runner、quality-gate 验证编辑后预览失效，运行后编辑阻断，重跑恢复，旧数据无伪造摘要 <br>**2026-12-25 DONE**：定义摘要进入预览、运行、证据和门禁；覆盖预览失效、运行后编辑阻断、旧摘要不伪造。 |
-| TASK-014 人工执行 | P1 | OPEN | TASK-009、TASK-011 | 确认可信等级后记录版本、实际结果、人员标签、时间、证据和缺陷引用 | API 覆盖通过、失败、阻塞、跳过，报告区分人工记录与受控自动化 |
-| TASK-015 计划工作台 | P1 | OPEN | TASK-010、TASK-011、TASK-012、TASK-013、TASK-014 | 确认双语原型后接入正文编辑、范围选择、评审、版本、目标与运行预览 | test-execution E2E 不改 Store 即可完成计划到执行；对照深浅主题、窄屏和嵌入基线 |
+| TASK-014 人工执行 | P1 | DONE | TASK-009、TASK-011 | 确认可信等级后记录版本、实际结果、人员标签、时间、证据和缺陷引用 | API 覆盖通过、失败、阻塞、跳过，报告区分人工记录与受控自动化 <br>**2026-12-25 DONE**：新增独立 `manualExecutions` 领域与 POST/GET API，显式确认 `manual-attested`，记录用例 revision、四种结果、操作者、时间及校验后的证据/缺陷引用；报告返回人工记录、汇总和正文过期标记，不计入受控运行；证据清理保护人工引用。`manual-execution`、`quality-report`、`http-api`、`evidence-retention` 验证。 |
+| TASK-015 计划工作台 | P1 | DONE | TASK-010、TASK-011、TASK-012、TASK-013、TASK-014 | 确认双语原型后接入正文编辑、范围选择、评审、版本、目标与运行预览 | test-execution E2E 不改 Store 即可完成计划到执行；对照深浅主题、窄屏和嵌入基线 <br>**2026-12-25 DONE**：质量任务详情新增「测试计划与执行」区，覆盖新建用例、范围选择、正文编辑、人工结果、计划评审、新版本、运行预览与本地启动；`test-execution` E2E 从新建项目到 passed 运行全程走公开入口，`visual-contract` 验证深色、390px 窄屏与嵌入布局模拟。 |
 
 <a id="m3"></a>
 

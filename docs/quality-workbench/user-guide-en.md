@@ -215,11 +215,13 @@ Before analysis, specify the requirements, workspace files, or Git revision to i
 
 Project Details supports local execution profiles with **Node Test** or **Playwright** as the runner. Enter the exact path to a test file in the project workspace; wildcards are not supported. The server-side quality workflow requires a reviewed test plan at the current revision before it can create a run preview and start testing.
 
+In a quality task's **Test plan & execution** section, a QA user can create test cases, choose the case scope for an initial plan, edit definitions, record manual results, review the plan, and save changed scope as a new version. After review, choose a local execution profile and preview the run. The preview checks the plan version, testcase definitions, and each target file; starting requires no target gaps. A new definition or scope version supersedes the old plan so an older plan cannot reuse current run conclusions.
+
+Manual execution records require explicit `manual-attested` confirmation, a tester label, and a self-reported time. They can reference project evidence and defects. Manual records are displayed and retained separately from controlled automation; they do not pass a gate or replace controlled-run evidence.
+
 The workbench also supports Host execution profiles of type `browser-use`, `computer-use`, and `mcp`. You can restrict allowed origins or MCP tools and select artifacts such as logs, screenshots, and traces. Review the preview and explicitly confirm before starting. A run can be cancelled while in progress and retried after it ends.
 
 Host execution depends on the corresponding provider or adapter being available in the current DSH host. If the adapter is unavailable, the run is recorded as not run. Saving a profile or sending a request does not prove that a test ran.
-
-> The UI supports execution-profile configuration and Host execution. The server API also defines test-plan creation, plan-version reviews, and local run previews; some of these steps do not yet have a UI.
 
 ### 7.3 Review Evidence, Failures, and Regression
 

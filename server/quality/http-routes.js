@@ -10,7 +10,8 @@ import { mapHostExecutionResult, startHostExecution, validateHostExecutionReques
 import { createTestRun } from './test-run.js';
 import { cancelRun, createRunPreview, startRun } from './test-runner.js';
 import { createTestPlan, createTestPlanVersion, getTestPlan, reviewTestPlan } from './test-plan.js';
-import { normalizeTestcaseProject, updateTestCaseDefinition } from './testcase.js';
+import { createTestCase, normalizeTestcaseProject, updateTestCaseDefinition } from './testcase.js';
+import { listManualExecutions, recordManualExecution } from './manual-execution.js';
 import { ensureEvidenceIntegrity, finalizeEvidence, getEvidenceItemMetadata, resolveEvidence, verifyEvidence } from './evidence.js';
 import { compareRuns } from './run-comparison.js';
 import { saveFailureAnalysis, promoteConfirmedDefect } from './failure-analysis.js';
@@ -659,6 +660,37 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     }
   }
 
+  if (parts[1] === 'projects' && parts[2] && parts[3] === 'testcases' && !parts[4] && m('POST')) {
+    const c = store.getProject(parts[2]);
+    if (!c) return fail(res, 404, '项目不存在');
+    const allowed = new Set(['title', 'priority', 'preconditions', 'steps', 'expected', 'target']);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((field) => !allowed.has(field))) {
+      return fail(res, 400, '用例创建请求包含不允许的字段', 'QUALITY_TESTCASE_INVALID');
+    }
+    if (typeof body.title !== 'string' || !body.title.trim()) return fail(res, 400, '用例标题不能为空', 'QUALITY_TESTCASE_INVALID');
+    if (body.priority !== undefined && !['P0', 'P1', 'P2', 'P3'].includes(body.priority)) {
+      return fail(res, 400, '用例优先级无效', 'QUALITY_TESTCASE_INVALID');
+    }
+    if (['preconditions', 'steps', 'expected', 'target'].some((field) => body[field] !== undefined && typeof body[field] !== 'string')) {
+      return fail(res, 400, '用例字段必须是字符串', 'QUALITY_TESTCASE_INVALID');
+    }
+    const testcase = createTestCase({
+      title: body.title.trim(),
+      priority: body.priority || 'P2',
+      preconditions: body.preconditions || '',
+      steps: body.steps || '',
+      expected: body.expected || '',
+      ...(body.target !== undefined ? { target: body.target.trim() || null } : {}),
+    });
+    c.testcases ||= [];
+    c.testcases.push(testcase);
+    store.touch(c);
+    store.persist();
+    broadcast('quality.testcase.updated', { projectId: c.id, entityId: testcase.id, revision: testcase.definitionRevision, updatedAt: store.now() });
+    emitProject(c.id);
+    return created(res, { testcase });
+  }
+
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'testcases' && parts[4] && !parts[5] && m('PATCH')) {
     const c = store.getProject(parts[2]);
     if (!c) return fail(res, 404, '项目不存在');
@@ -682,6 +714,30 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
       if (error.code === 'QUALITY_TESTCASE_NOT_FOUND') return fail(res, 404, error.message, error.code);
       if (error.code === 'QUALITY_REVISION_CONFLICT') return revisionConflict(res, fail, error.message);
       return fail(res, 400, error.message, error.code);
+    }
+  }
+
+  if (parts[1] === 'projects' && parts[2] && parts[3] === 'manual-executions' && !parts[4] && m('GET')) {
+    const c = store.getProject(parts[2]);
+    if (!c) return fail(res, 404, '项目不存在');
+    const testcaseId = url.searchParams.get('testcaseId') || undefined;
+    const qualityTaskId = url.searchParams.get('qualityTaskId') || undefined;
+    return ok(res, { manualExecutions: listManualExecutions(c, { testcaseId, qualityTaskId }) });
+  }
+
+  if (parts[1] === 'projects' && parts[2] && parts[3] === 'testcases' && parts[4] && parts[5] === 'manual-executions' && !parts[6] && m('POST')) {
+    const c = store.getProject(parts[2]);
+    if (!c) return fail(res, 404, '项目不存在');
+    try {
+      const manualExecution = recordManualExecution(c, parts[4], body || {});
+      store.touch(c);
+      store.persist();
+      broadcast('quality.manual-execution.updated', { projectId: c.id, entityId: manualExecution.id, testcaseId: manualExecution.testcaseId, revision: manualExecution.revision, updatedAt: manualExecution.createdAt });
+      emitProject(c.id);
+      return created(res, { manualExecution });
+    } catch (error) {
+      const status = error.code === 'QUALITY_TESTCASE_NOT_FOUND' ? 404 : error.code === 'QUALITY_REVISION_CONFLICT' ? 409 : 400;
+      return fail(res, status, error.message, error.code);
     }
   }
 
