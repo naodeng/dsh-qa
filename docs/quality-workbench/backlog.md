@@ -4,7 +4,7 @@
 
 > 实施记录（2026-12-25）：代码提交 `5e7274d`，在保留原有规划文档草稿的前提下关闭 GOV-001、GOV-004、GOV-006、GOV-016、GOV-017 与 TASK-001–013。验证：`npm run check:syntax` 129 files PASS；`npm test` 353 unit/API + 192 Chromium E2E PASS；`git diff --check` PASS；`npm pack --dry-run` 85 files，临时安装后 `/api/app-info` 与首页 200 PASS（Node v26.15.1、npm 11.21.3、Playwright 1.62.1，macOS）。GOV-018 的前置治理任务尚未完成，保持 OPEN。
 
-> M0 治理批次（2026-12-25）：关闭 GOV-002、GOV-003、GOV-005、GOV-007–015、GOV-018，M0 18/18 DONE。验证：`npm run check`（语法 131 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；`npm test` 357 unit/API + 192 Chromium E2E PASS；`git diff --check` PASS；`npm pack --dry-run` 89 files，临时安装后 `/api/app-info` 与首页 200 PASS。新增/更新：`docs/architecture.md`、`docs/api.md`、`CONTRIBUTING.md`、`docs/quality-workbench/2026-12-25-documentation-audit.md`。远端新 workflow CI 未触发（本地未推送）；既有 v0.8.2 CI 成功，且未移除外部 Checkout。
+> M0 治理批次（2026-12-25，提交 `5e3d768`）：关闭 GOV-002、GOV-003、GOV-005、GOV-007–015、GOV-018，M0 18/18 DONE。验证：`npm run check`（语法 131 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；`npm test` 357 unit/API + 192 Chromium E2E PASS；`git diff --check` PASS；`npm pack --dry-run` 89 files，临时安装后 `/api/app-info` 与首页 200 PASS。新增/更新：`docs/architecture.md`、`docs/api.md`、`CONTRIBUTING.md`、`docs/quality-workbench/2026-12-25-documentation-audit.md`。远端新 workflow CI 未触发（本地未推送）；既有 v0.8.2 CI 成功，且未移除外部 Checkout。
 
 [需求索引](#requirements) · [M0 治理](#m0) · [M1 正确性](#m1) · [M2 计划与执行](#m2) · [M3 回归与交付](#m3) · [M4 可靠性](#m4) · [M5 受控 Agent](#m5) · [长期候选](#later)
 
