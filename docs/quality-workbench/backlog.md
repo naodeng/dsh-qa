@@ -10,6 +10,8 @@
 
 > M2 P1 批次（2026-12-25，提交 `238bc7f`）：关闭 TASK-014、TASK-015，**M2 7/7 DONE**。验证：`npm run check`（语法 134 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；单元/API 374 PASS；Chromium E2E 198 PASS（分 71+99+28 三组执行；全量单进程多次遇到与改动无关的宿主停顿超时，未改断言，分组复跑均通过）；`git diff --check` PASS；`npm pack` 90 files，临时安装后 `/api/app-info` 与首页 200 PASS。覆盖：独立人工记录与 manual-attested 确认、报告 stale 标记、证据保护、新建用例与计划工作台真实 UI（正文修订、人工结果、范围新版本、评审、预览、本地运行）、深色/390px 窄屏/嵌入布局模拟。未发布、未推送。
 
+> M3 P1 批次（2026-12-25，提交 `0b4d211`）：关闭 TASK-016、TASK-017、TASK-018、TASK-021，当前 **41 DONE / 21 OPEN**。验证：`npm run check`（语法 136 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；单元/API 384 PASS；Chromium E2E 199 PASS（分 99+100 两组执行）；`git diff --check` PASS；`npm pack` 91 files，临时安装后 `/api/app-info` 与首页 200 PASS。覆盖：回归集 ID/版本/实际范围进入预览与本地/Host provenance、排除变更使预览失效且全排除阻断、计算回归逐例依据与 full-fallback、门禁 v1/v2 切换与历史保留、发布范围/无运行/重跑恢复/未验证归档/历史关闭/归档 UI。未发布、未推送。
+
 [需求索引](#requirements) · [M0 治理](#m0) · [M1 正确性](#m1) · [M2 计划与执行](#m2) · [M3 回归与交付](#m3) · [M4 可靠性](#m4) · [M5 受控 Agent](#m5) · [长期候选](#later)
 
 ## 维护约定
