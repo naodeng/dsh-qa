@@ -8,7 +8,7 @@ import * as store from './store.js';
 import { sseHandler, broadcast } from './sse.js';
 import { getBoard, projectCard, computeStats, KANBAN_COLUMNS } from './board.js';
 import { ActionQueueSourceError, readActionQueue } from './action-queue.js';
-import { evaluateQualityGate } from './quality/gate.js';
+import { evaluateQualityGate, presentGate } from './quality/gate.js';
 import { handleQualityRoutes, publicEvidence } from './quality/http-routes.js';
 import { ensureEvidenceIntegrity } from './quality/evidence.js';
 import { skillsService as defaultSkillsService } from './skills-catalog.js';
@@ -32,7 +32,7 @@ function publicProject(project) {
   const { artifactRoot, evidenceBundles, ...safe } = project;
   safe.evidenceBundles = (evidenceBundles || []).map(publicEvidence);
   safe.testruns = (project.testruns || []).map(({ artifactDir, command, ...run }) => run);
-  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate);
+  safe.gates = (project.gates || []).map(({ decidedBy, ...gate }) => gate.kind === 'computed' ? presentGate(gate) : gate);
   return safe;
 }
 function accepted(res, obj) { json(res, 202, { ok: true, ...obj }); }

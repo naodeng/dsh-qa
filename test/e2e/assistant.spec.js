@@ -263,3 +263,15 @@ test('对话输入、日志与停止按钮具备可访问语义', async ({ page 
   await expect(page.locator('#btn-stop')).toHaveAttribute('aria-label', '停止生成');
   await expect(page.locator('#btn-send')).toHaveAttribute('aria-label', '发送');
 });
+
+test('a standalone popup closes itself after its own close-panel message', async ({ page }) => {
+  await page.goto('/');
+  const popupPromise = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open(window.location.href, '_blank'); });
+  const popup = await popupPromise;
+  await popup.waitForLoadState('domcontentloaded');
+  await popup.evaluate(() => {
+    window.parent.postMessage({ source: 'dsh-qa', type: 'close-panel' }, window.location.origin);
+  });
+  await expect.poll(() => popup.isClosed()).toBe(true);
+});

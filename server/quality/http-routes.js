@@ -16,7 +16,7 @@ import { compareRuns } from './run-comparison.js';
 import { saveFailureAnalysis, promoteConfirmedDefect } from './failure-analysis.js';
 import { calculateRegressionSet, createRegressionSet, excludeRegressionCase, recalculateRegressionSet } from './regression.js';
 import { enqueueArtifactCleanup, runArtifactCleanup } from './evidence-retention.js';
-import { applyGateExceptions, evaluateGate, evaluateQualityGate } from './gate.js';
+import { applyGateExceptions, evaluateGate, evaluateQualityGate, presentGate } from './gate.js';
 import { buildGateFacts } from './gate-facts.js';
 import { buildDeliveryReport } from './report.js';
 import { buildGateTrend } from './gate-trend.js';
@@ -902,7 +902,7 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     const gate = c?.gates?.find((item) => item.id === parts[4]);
     if (!gate) return fail(res, 404, '门禁不存在');
     const { decidedBy, ...safeGate } = gate;
-    return ok(res, { gate: safeGate });
+    return ok(res, { gate: safeGate.kind === 'computed' ? presentGate(safeGate) : safeGate });
   }
 
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'gates' && parts[4] && parts[5] === 'exceptions' && m('POST')) {
@@ -911,12 +911,23 @@ export async function handleQualityRoutes({ req, res, url, body, store, hostAdap
     if (!gate) return fail(res, 404, '计算门禁不存在');
     if (!onlyFields(body, ['expectedRevision', 'checkKey', 'actorLabel', 'reason', 'expiresAt'])) return fail(res, 400, '包含不允许的字段');
     if (body.expectedRevision !== gate.revision) return revisionConflict(res, fail, '门禁版本已变化，请重新加载');
-    const preview = applyGateExceptions(gate, [{ checkKey: body.checkKey, actorLabel: body.actorLabel, reason: body.reason, expiresAt: body.expiresAt }]);
-    if (!preview.checks.some((check) => check.checkKey === body.checkKey || check.key === body.checkKey && check.waived)) return fail(res, 400, '门禁例外无效或不可豁免');
-    gate.exceptions.push({ checkKey: body.checkKey, actorLabel: String(body.actorLabel).trim(), reason: String(body.reason).trim(), expiresAt: body.expiresAt, createdAt: store.now() });
-    gate.revision += 1; gate.checks = preview.checks; gate.verdict = preview.verdict; gate.updatedAt = store.now(); store.touch(c); store.persist();
+    const now = store.now();
+    const current = presentGate(gate, now);
+    const baseChecks = current.originalChecks || current.checks;
+    const baseVerdict = current.originalVerdict || current.verdict;
+    const exception = { checkKey: body.checkKey, actorLabel: String(body.actorLabel || '').trim(), reason: String(body.reason || '').trim(), expiresAt: body.expiresAt, createdAt: now };
+    const preview = applyGateExceptions({ ...gate, checks: baseChecks, verdict: baseVerdict }, [exception], now);
+    if (!preview.checks.some((check) => check.key === body.checkKey && check.waived)) return fail(res, 400, '门禁例外无效或不可豁免');
+    gate.checks = structuredClone(baseChecks);
+    gate.verdict = baseVerdict;
+    delete gate.originalChecks;
+    delete gate.originalVerdict;
+    delete gate.effectiveAt;
+    gate.exceptions ||= [];
+    gate.exceptions.push(exception);
+    gate.revision += 1; gate.updatedAt = now; store.touch(c); store.persist();
     broadcast('quality.gate.updated', { projectId: c.id, entityId: gate.id, revision: gate.revision, updatedAt: gate.updatedAt }); emitProject(c.id);
-    return created(res, { gate });
+    return created(res, { gate: presentGate(gate, now) });
   }
 
   if (parts[1] === 'projects' && parts[2] && parts[3] === 'quality-tasks' && parts[4] && parts[5] === 'reports' && m('GET')) {

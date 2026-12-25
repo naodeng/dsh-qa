@@ -14,3 +14,25 @@ test('builds a stable computed-gate trend without approval gates', () => {
   assert.deepEqual(trend.counts, { PASS: 0, WARN: 1, BLOCK: 1 });
   assert.equal(trend.consecutiveBlock, 1);
 });
+
+test('trend points use the effective exception state at read time', () => {
+  const gate = makeGate({
+    id: 'gate_exception_trend',
+    qualityTaskId: 'task_exception',
+    kind: 'computed',
+    verdict: 'BLOCK',
+    calculatedAt: '2026-08-25T10:00:00Z',
+    checks: [{ key: 'scoped-block', status: 'failed', severity: 'block', waivable: true, explanation: '可豁免阻断' }],
+    exceptions: [{
+      checkKey: 'scoped-block',
+      actorLabel: 'QA',
+      reason: '负责人确认',
+      expiresAt: '2026-08-26T00:00:00Z',
+    }],
+  });
+  const project = makeProject({ gates: [gate] });
+  assert.equal(buildGateTrend(project, 'task_exception', new Date('2026-08-25T12:00:00Z')).series[0].verdict, 'WARN');
+  const expired = buildGateTrend(project, 'task_exception', new Date('2026-08-26T00:00:00Z'));
+  assert.equal(expired.series[0].verdict, 'BLOCK');
+  assert.deepEqual(expired.counts, { PASS: 0, WARN: 0, BLOCK: 1 });
+});

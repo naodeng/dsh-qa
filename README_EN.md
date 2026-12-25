@@ -103,7 +103,7 @@ Create a test project or iteration, add requirements, acceptance criteria, and a
 - Live kanban updates support multiple windows on the same machine. Project data is not synchronized with a team.
 - A quality task can capture supported local Git diff snapshots. dsh-qa does not monitor remote repository changes or pull code.
 - There is no WPS or ZenTao connector. DSH manages models, credentials, and permissions.
-- Verified on DeepSeek Harness `dsh-v0.3.0-rc.1`: qa Host Smoke passed 6 tests (2026-12-13), with 357 unit/API and 192 E2E tests passing (2026-12-25). dsh-qa 0.8.2 fixes QA Skills website catalog parsing after the website changed its card class; 0.8.1 uses `models/catalog`, fixing the model-catalog 404 that affected 0.8.0 after Harness 0.3.0-rc.1 retired `session/modelCatalog`.
+- Verified on DeepSeek Harness `dsh-v0.3.0-rc.1`: qa Host Smoke passed 6 tests (2026-12-13), with 369 unit/API and 196 E2E tests passing (2026-12-25). dsh-qa 0.8.2 fixes QA Skills website catalog parsing after the website changed its card class; 0.8.1 uses `models/catalog`, fixing the model-catalog 404 that affected 0.8.0 after Harness 0.3.0-rc.1 retired `session/modelCatalog`.
 - dsh-qa passed testing with DeepSeek Harness `v0.2.3-alpha.2` (verified on 2026-12-03).
 - The dsh-qa plugin integration was manually verified with DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) on 2026-11-06.
 - Plugin loading, Test Mode (qa), and existing-session display were verified in the official macOS client running DeepSeek Harness v0.2.0-rc.2. The authenticated qa Host Smoke passed 6 tests on the same version. This does not establish independent host validation for the quality-control bundle.

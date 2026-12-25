@@ -26,7 +26,7 @@
 | `GET /api/action-queue?projectId=&limit=` | `limit` 为 1–50；只读行动项；可带项目过滤 | `200 { items, ... }`；数据源不可用为 `503` |
 | `GET /api/projects` | 项目摘要列表 | `200 { projects }` |
 | `POST /api/projects` | `{ title, ...项目字段, createWorkspace? }`；标题必填；默认创建工作目录 | `200 { project }`（卡片投影） |
-| `GET /api/projects/:projectId` | 当前项目详情；读取前会验证已有证据完整性，并去除产物路径和运行命令 | `200 { project }` |
+| `GET /api/projects/:projectId` | 当前项目详情；读取前会验证已有证据完整性，按读取时间投影门禁例外，并去除产物路径和运行命令 | `200 { project }` |
 | `PATCH /api/projects/:projectId` | 只更新 `store.updateProject` 支持的项目基础字段 | `200 { project }` |
 | `DELETE /api/projects/:projectId` | 删除项目并排队清理不再引用的产物；不删除 DSH 会话 | `200 {}` |
 | `POST /api/projects/:projectId/transition` | `{ to }` 为看板阶段；`closed` 会先检查项目级质量门禁 | `200`；门禁阻断为 `409` |
@@ -107,14 +107,14 @@
 | --- | --- | --- |
 | `GET /api/projects/:projectId/quality-gate` | 项目级聚合质量门禁（扫描项目运行/证据/高风险） | `200 { gate }` |
 | `POST /api/projects/:projectId/quality-tasks/:taskId/gates/evaluate` | 按当前任务事实计算并保存 `gate-rules-v1` 计算门禁 | `201 { gate }` |
-| `GET /api/projects/:projectId/gates/:gateId` | 查询门禁；审批门禁不暴露不可信历史审批人 | `200 { gate }` |
-| `POST /api/projects/:projectId/gates/:gateId/exceptions` | `{ expectedRevision, checkKey, actorLabel, reason, expiresAt }`；只接受可豁免的失败检查，计算门禁不能绕过阻断项 | `201 { gate }` |
-| `GET /api/projects/:projectId/quality-tasks/:taskId/reports` | 从该任务最新保存的计算门禁生成交付报告，不重新计算门禁 | `200 { report }` |
-| `GET /api/projects/:projectId/quality-tasks/:taskId/gate-trends` | 计算门禁趋势 | `200 { trend }` |
+| `GET /api/projects/:projectId/gates/:gateId` | 查询门禁；计算门禁按当前时间投影例外，审批门禁不暴露不可信历史审批人 | `200 { gate }` |
+| `POST /api/projects/:projectId/gates/:gateId/exceptions` | `{ expectedRevision, checkKey, actorLabel, reason, expiresAt }`；只接受可豁免的失败检查，保存原始 checks 并追加例外；计算门禁不能绕过阻断项 | `201 { gate }`；响应为按当前时间投影的 `gate` |
+| `GET /api/projects/:projectId/quality-tasks/:taskId/reports` | 从该任务最新保存的计算门禁生成交付报告，不重新计算门禁；引用按运行/证据/风险/需求/缺陷分类 | `200 { report }` |
+| `GET /api/projects/:projectId/quality-tasks/:taskId/gate-trends` | 按当前时间投影各计算门禁后生成趋势 | `200 { trend }` |
 | `POST /api/projects/:projectId/artifact-cleanup` | 无请求体；排队清理不被引用的产物 | `202 { job }` |
 | `POST /api/projects/:projectId/artifact-cleanup/:jobId/run` | 执行清理任务并记录重试 | `200 { job }` |
 
-计算门禁固定字段 `verdict`（`PASS`/`WARN`/`BLOCK`）、`checks`、`rulesetVersion`、`inputDigest`、`inputProvenance` 和 `staleFields`（来源不一致时写入 `stale-evidence` 检查）。当前 `TASK-019`（读取时例外到期）和 `TASK-020`（报告引用分类）尚未完成，因此不能把例外有效期或报告引用完整性当作已经自动重算的现状。
+计算门禁固定字段 `verdict`（`PASS`/`WARN`/`BLOCK`）、`checks`、`rulesetVersion`、`inputDigest`、`inputProvenance` 和 `staleFields`（来源不一致时写入 `stale-evidence` 检查）。已保存的 `checks`/`verdict` 是计算时的原始依据，例外只追加到 `exceptions`；读取门禁、项目详情、趋势和报告时按当前时间计算有效状态，并返回 `originalChecks`、`originalVerdict`、`effectiveAt` 以及每条例外的 `effectiveStatus`（`active`/`expired`/`invalid`）。报告返回 `references: { runs, evidence, risks, requirements, defects }`，并兼容旧记录中把运行 ID 放在 `evidenceRefs` 的形态；缺失或损坏的证据仍产生告警。过期例外自动失效，但不能把阻断项豁免为 PASS。
 
 ## 8. 退役与兼容入口
 

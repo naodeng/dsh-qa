@@ -9,16 +9,19 @@ export function sseHandler(req, res) {
     'X-Accel-Buffering': 'no',
   });
   res.write('retry: 3000\n\n');
-  const c = { res, alive: true };
+  const c = { res, alive: true, server: req.socket?.server || null };
   clients.add(c);
   const ping = setInterval(() => {
     if (c.alive) { try { c.res.write(': ping\n\n'); } catch { /* ignore */ } }
   }, 25000);
-  req.on('close', () => {
+  c.ping = ping;
+  const cleanup = () => {
     c.alive = false;
     clearInterval(ping);
     clients.delete(c);
-  });
+  };
+  req.on('close', cleanup);
+  if (typeof res.on === 'function') res.on('close', cleanup);
   broadcast('hello', { ts: Date.now() });
 }
 
@@ -27,5 +30,15 @@ export function broadcast(type, payload) {
   for (const c of clients) {
     if (!c.alive) { clients.delete(c); continue; }
     try { c.res.write(data); } catch { c.alive = false; clients.delete(c); }
+  }
+}
+
+export function closeSseClients(server = null) {
+  for (const c of [...clients]) {
+    if (server && c.server && c.server !== server) continue;
+    c.alive = false;
+    clearInterval(c.ping);
+    clients.delete(c);
+    try { c.res.end?.(); } catch { /* already closed */ }
   }
 }

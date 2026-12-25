@@ -6,6 +6,8 @@
 
 > M0 治理批次（2026-12-25，提交 `5e3d768`）：关闭 GOV-002、GOV-003、GOV-005、GOV-007–015、GOV-018，M0 18/18 DONE。验证：`npm run check`（语法 131 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；`npm test` 357 unit/API + 192 Chromium E2E PASS；`git diff --check` PASS；`npm pack --dry-run` 89 files，临时安装后 `/api/app-info` 与首页 200 PASS。新增/更新：`docs/architecture.md`、`docs/api.md`、`CONTRIBUTING.md`、`docs/quality-workbench/2026-12-25-documentation-audit.md`。远端新 workflow CI 未触发（本地未推送）；既有 v0.8.2 CI 成功，且未移除外部 Checkout。
 
+> M1 P1 正确性批次（2026-12-25）：关闭 TASK-019、TASK-020、TASK-028、TASK-031，**M1 12/12 DONE**。验证：`npm run check`（语法 132 files、文档 83 files/306 links、npm 包文档 12 files/177 links）PASS；`npm test` 369 unit/API + 196 Chromium E2E PASS；`git diff --check` PASS。覆盖：例外读取时到期、原始检查保留、报告类型化引用、迟到项目响应/失败、上传中切换、SSE 关闭、路由注册失败与主框/全屏/弹页关闭区分。未发布、未推送。
+
 [需求索引](#requirements) · [M0 治理](#m0) · [M1 正确性](#m1) · [M2 计划与执行](#m2) · [M3 回归与交付](#m3) · [M4 可靠性](#m4) · [M5 受控 Agent](#m5) · [长期候选](#later)
 
 ## 维护约定
@@ -38,13 +40,13 @@
 | QA-012 回归执行 | P1 PARTIAL | 门禁检查回归版本但运行未记录。支持重跑恢复 | M3 TASK-016 |
 | QA-013 范围选择 | P1 PARTIAL | 当前自动集取项目全部用例。解释选择与降级依据 | M3 TASK-017 |
 | QA-014 项目结项 | P1 PARTIAL | 任务门禁与项目结项规则不同。区分归档与质量放行 | M3 TASK-018 |
-| QA-015 例外期限 | P1 PARTIAL | 例外覆盖检查快照。展示当前有效状态并保留历史 | M1 TASK-019 |
-| QA-016 报告引用 | P1 PARTIAL | 正常通过仍报告运行 ID 缺失。按类型追溯结果 | M1 TASK-020 |
+| QA-015 例外期限 | P1 VERIFIED | 例外覆盖检查快照。展示当前有效状态并保留历史 | M1 TASK-019 |
+| QA-016 报告引用 | P1 VERIFIED | 正常通过仍报告运行 ID 缺失。按类型追溯结果 | M1 TASK-020 |
 | QA-017 门禁规则 | P1 PARTIAL | 质量域要求可复核。保存规则版本与每项判断依据 | M3 TASK-021 |
 | QA-018 入口一致 | P1 PARTIAL | HTTP 和 DSH 重复实现决定逻辑。统一校验与审计 | M3 TASK-022 |
 | QA-019 可靠提交 | P1 PARTIAL | 延迟写入有确认窗口。保证关键记录重启可读 | M4 TASK-024–026 |
-| QA-020 会话切换 | P1 PARTIAL | 项目异步响应可能乱序。避免消息和附件归属错位 | M1 TASK-028 |
-| QA-021 插件生命周期 | P1 PARTIAL | 注册失败缺回滚。保证宿主可卸载和重载 | M1 TASK-031 |
+| QA-020 会话切换 | P1 VERIFIED | 项目异步响应可能乱序。避免消息和附件归属错位 | M1 TASK-028 |
+| QA-021 插件生命周期 | P1 VERIFIED | 注册失败缺回滚。保证宿主可卸载和重载 | M1 TASK-031 |
 | QA-022 完整回归 | P1 PARTIAL | 现有执行 E2E 止于保存配置。验证正式入口全流程 | M3 TASK-033–034 |
 | QA-023 宿主验收 | P1 IMPLEMENTED | 历史 qa Smoke 不能覆盖其他 bundle 和 Provider。给出可核实支持范围 | M5 TASK-035 |
 | ENG-001 工程规范 | P2 VERIFIED | 仓库基线、贡献流程和预检分散。减少环境差异 | M0 GOV-001–006 |
@@ -98,10 +100,10 @@
 | TASK-006 人工风险保护 | P0 | DONE | TASK-001 | analysis 合并候选风险，保留未提交字段，隔离人工决定，统一 HTTP 与工具处置 | quality-analysis、quality-tools 验证省略风险或伪造处置字段都不能清除已确认 critical 风险 <br>**2026-12-25 DONE**：保留已确认 critical 与未提交字段；AI 候选伪造处置被忽略；HTTP/工具共用决定逻辑。 |
 | TASK-007 分析请求生命周期 | P0 | DONE | TASK-006 | 仅允许 pending 按原始版本和来源提交一次，校验结构并记录拒绝原因 | quality-analysis 验证重放、改 revision、来源变化和非法结构均不改正文，拒绝审计可查 <br>**2026-12-25 DONE**：pending 请求仅提交一次；结构/版本/来源校验失败不改正文并写拒绝审计。 |
 | TASK-008 重试有效性 | P0 | DONE | TASK-005 | gate、test-run、harness-execution 按同一范围关联重试和历史尝试 | quality-gate 验证失败后有效重跑可恢复，最新失败、换计划或不同范围不能借旧 PASS <br>**2026-12-25 DONE**：`gate-facts` 覆盖失败后通过恢复、最新失败阻断、换计划/配置/回归集或摘要不借旧 PASS。 |
-| TASK-019 门禁例外 | P1 | OPEN | TASK-003 | gate 和读取路由保留原始检查，追加例外，按读取时间计算有效状态 | gate-decision 固定时钟检验到期、不可豁免和历史展示，接受例外最高 WARN |
-| TASK-020 报告追溯 | P1 | OPEN | TASK-019 | gate、report 区分运行、证据、风险、需求及缺陷引用，兼容旧记录 | quality-report 用真实门禁生成报告，正常运行无虚假缺失告警，损坏证据仍提示 |
-| TASK-028 项目与会话切换 | P1 | OPEN | — | app.js 对加载请求编号，忽略迟到响应，发送前核对项目、会话和附件归属 | assistant、dsh-attachments E2E 覆盖逆序、失败、上传中切换，旧会话无误发 |
-| TASK-031 插件生命周期 | P1 | OPEN | — | lib/index.js 和 client.js 回滚半初始化资源，关闭 SSE，区分主框、全屏与弹页 | plugin-context、client-runtime 模拟第二或第三次注册失败，重载无残留，返回宿主来源正确 |
+| TASK-019 门禁例外 | P1 | DONE | TASK-003 | gate 和读取路由保留原始检查，追加例外，按读取时间计算有效状态 | gate-decision 固定时钟检验到期、不可豁免和历史展示，接受例外最高 WARN <br>**2026-12-25 DONE**：`presentGate` 按读取时间投影例外并保留原始 checks/verdict；GET gate、项目详情、趋势和报告使用有效状态，旧已豁免记录可还原；`quality-gate`、`gate-trend`、`http-api` 覆盖到期、不可豁免和最高 WARN。 |
+| TASK-020 报告追溯 | P1 | DONE | TASK-019 | gate、report 区分运行、证据、风险、需求及缺陷引用，兼容旧记录 | quality-report 用真实门禁生成报告，正常运行无虚假缺失告警，损坏证据仍提示 <br>**2026-12-25 DONE**：gate 输出 typed references/runRefs/riskRefs；报告区分五类引用并兼容旧 `evidenceRefs` 中的运行 ID；`quality-report` 覆盖无虚假告警、损坏证据告警与例外投影。 |
+| TASK-028 项目与会话切换 | P1 | DONE | — | app.js 对加载请求编号，忽略迟到响应，发送前核对项目、会话和附件归属 | assistant、dsh-attachments E2E 覆盖逆序、失败、上传中切换，旧会话无误发 <br>**2026-12-25 DONE**：`loadChat` 使用 turnToken 丢弃迟到响应/错误；DSH 初始化与发送核对 token、项目、会话和附件归属；`dsh-attachments`、`assistant` E2E 覆盖失败、延迟和上传中切换及弹页关闭。 |
+| TASK-031 插件生命周期 | P1 | DONE | — | lib/index.js 和 client.js 回滚半初始化资源，关闭 SSE，区分主框、全屏与弹页 | plugin-context、client-runtime 模拟第二或第三次注册失败，重载无残留，返回宿主来源正确 <br>**2026-12-25 DONE**：路由注册失败回滚已注册路由、hook、prompt 与 server；`closeQaBench` 结束 SSE；主框/全屏关闭消息分开，弹页自行关闭；`plugin-context`、`client-runtime`、`sse`、`server-close`、`assistant` 验证。 |
 
 <a id="m2"></a>
 

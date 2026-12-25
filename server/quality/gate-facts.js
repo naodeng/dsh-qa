@@ -15,6 +15,20 @@ export function runsForQualityTask(project, qualityTaskId) {
   return (project.testruns || []).filter((run) => runQualityTaskId(project, run) === qualityTaskId);
 }
 
+function regressionReferences(regressionSet) {
+  const requirementRefs = new Set(regressionSet?.references?.requirementIds || []);
+  const defectRefs = new Set(regressionSet?.references?.defectIds || []);
+  for (const reasonRef of regressionSet?.reasonRefs || []) {
+    if (typeof reasonRef !== 'string') continue;
+    if (reasonRef.startsWith('requirement:')) requirementRefs.add(reasonRef.slice('requirement:'.length));
+    if (reasonRef.startsWith('defect:')) defectRefs.add(reasonRef.slice('defect:'.length));
+  }
+  return {
+    requirementRefs: [...requirementRefs].filter(Boolean).sort(),
+    defectRefs: [...defectRefs].filter(Boolean).sort(),
+  };
+}
+
 export function buildGateFacts(project, task, options = {}) {
   const latestRun = runsForQualityTask(project, task.id).at(-1) || null;
   const evidence = latestRun
@@ -62,5 +76,6 @@ export function buildGateFacts(project, task, options = {}) {
     hostExecutionId,
     hostResultDigest: latestRun?.provenance?.hostResultDigest ?? null,
   });
-  return { latestRun, evidence, risks: task.risks || [], provenance };
+  const references = regressionReferences(regressionSet);
+  return { latestRun, evidence, risks: task.risks || [], provenance, ...references };
 }

@@ -506,6 +506,75 @@ test('computed gate isolates task runs and ignores foreign or unattributed resul
   assert.equal((await gateFor(taskB)).verdict, 'PASS');
 });
 
+test('computed gate exceptions expire on read and preserve original checks in storage', async () => {
+  const created = await (await fetch(`${base}/api/projects`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '门禁例外读取投影项目', createWorkspace: false }),
+  })).json();
+  const projectId = created.project.id;
+  const task = (await (await fetch(`${base}/api/projects/${projectId}/quality-tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '例外投影任务' }),
+  })).json()).task;
+  const project = store.getProject(projectId);
+  project.gates.push({
+    id: 'gate_exception_projection',
+    kind: 'computed',
+    revision: 1,
+    qualityTaskId: task.id,
+    verdict: 'WARN',
+    rulesetVersion: 'gate-rules-v1',
+    checks: [{ key: 'medium-coverage', status: 'failed', severity: 'warn', waivable: true, explanation: '范围覆盖不足', evidenceRefs: [] }],
+    exceptions: [],
+    calculatedAt: '2026-12-25T00:00:00.000Z',
+  });
+  const gatePath = `${base}/api/projects/${projectId}/gates/gate_exception_projection`;
+  const addException = (body) => fetch(`${gatePath}/exceptions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  const accepted = await addException({
+    expectedRevision: 1,
+    checkKey: 'medium-coverage',
+    actorLabel: 'QA',
+    reason: '仅本次范围',
+    expiresAt: '2999-01-01T00:00:00.000Z',
+  });
+  assert.equal(accepted.status, 201);
+  const acceptedGate = (await accepted.json()).gate;
+  assert.equal(acceptedGate.verdict, 'WARN');
+  assert.equal(acceptedGate.checks[0].waived, true);
+  assert.equal(acceptedGate.originalChecks[0].waived, undefined);
+  assert.equal(acceptedGate.exceptions[0].effectiveStatus, 'active');
+  assert.equal(project.gates[0].checks[0].waived, undefined, 'stored raw check must stay unwaived');
+  assert.equal(project.gates[0].revision, 2);
+
+  const readActive = (await (await fetch(gatePath)).json()).gate;
+  assert.equal(readActive.checks[0].waived, true);
+  assert.equal(readActive.originalChecks[0].waived, undefined);
+  const projectView = (await (await fetch(`${base}/api/projects/${projectId}`)).json()).project;
+  const projectGate = projectView.gates.find((item) => item.id === 'gate_exception_projection');
+  assert.equal(projectGate.checks[0].waived, true);
+  assert.equal(projectGate.originalChecks[0].waived, undefined);
+
+  project.gates[0].exceptions[0].expiresAt = '2000-01-01T00:00:00.000Z';
+  const readExpired = (await (await fetch(gatePath)).json()).gate;
+  assert.equal(readExpired.verdict, 'WARN');
+  assert.equal(readExpired.checks[0].waived, false);
+  assert.equal(readExpired.exceptions[0].effectiveStatus, 'expired');
+  assert.equal(readExpired.originalChecks[0].waived, undefined);
+
+  project.gates[0].checks = [{ key: 'critical-risk', status: 'failed', severity: 'block', waivable: false, explanation: '严重风险未关闭', evidenceRefs: [] }];
+  const rejected = await addException({
+    expectedRevision: 2,
+    checkKey: 'critical-risk',
+    actorLabel: 'QA',
+    reason: '尝试豁免阻断项',
+    expiresAt: '2999-01-01T00:00:00.000Z',
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal(project.gates[0].exceptions.length, 1);
+});
+
 test('quality task API rejects six 1 MiB sources above the project capture limit', async () => {
   const project = await (await fetch(`${base}/api/projects`, {
     method: 'POST', headers: { 'content-type': 'application/json' },

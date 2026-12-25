@@ -1282,14 +1282,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   // ---------- chat ----------
   async function loadChat(id, switchToAssistant = true) {
     if (switchToAssistant) switchView('assistant');
-    const reloadingCurrentProject = state.activeProjectId === id;
-    state.dsh.turnToken += 1;
-    if (reloadingCurrentProject) {
-      state.dsh.busy = false;
-      updateChatUI();
-    }
+    const requestToken = ++state.dsh.turnToken;
     activeAttachmentUpload?.abort();
     state.activeProjectId = id;
+    state.dsh.busy = false;
+    updateChatUI();
     if (state.dsh.attachmentProjectId !== id) {
       state.dsh.attachments = [];
       state.dsh.attachmentProjectId = id;
@@ -1301,12 +1298,16 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     renderCaseList();
     try {
       const data = await api(`api/projects/${id}`);
+      if (requestToken !== state.dsh.turnToken || state.activeProjectId !== id) return;
       state.activeProject = data.project;
       updateChatHead(data.project);
       renderProjectRadar(data.project);
       renderFeed();
       await initializeDshChat({ initialize: true });
-    } catch (error) { toast(error.message, 'err'); }
+    } catch (error) {
+      if (requestToken !== state.dsh.turnToken || state.activeProjectId !== id) return;
+      toast(error.message, 'err');
+    }
   }
   function updateChatHead(p) {
     const title = $('#chat-head-title');
@@ -1380,9 +1381,11 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     updateChatUI();
     if (!initialize || !project) return;
     try {
-      await ensureDshProject(project, { allowSessionChanges });
+      const sessionId = await ensureDshProject(project, { allowSessionChanges, token: turnToken });
+      if (!sessionId || turnToken !== state.dsh.turnToken || state.activeProjectId !== project.id) return;
+      updateChatUI();
     } catch (error) {
-      if (state.activeProjectId !== project.id) return;
+      if (turnToken !== state.dsh.turnToken || state.activeProjectId !== project.id) return;
       if (error instanceof DshSessionRecoveryError) {
         await showDshSessionRecovery(error, project);
         return;
@@ -1403,22 +1406,26 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       await renderDshHistory(turnToken);
     }
   }
-  async function ensureDshProject(p = state.activeProject, { allowSessionChanges = true } = {}) {
+  async function ensureDshProject(p = state.activeProject, { allowSessionChanges = true, token = state.dsh.turnToken } = {}) {
     if (!p) throw new Error('请先选择项目');
     if (!state.dshEmbedded) throw new Error('请从 DSH 侧边栏打开“质量工作台”');
     if (allowSessionChanges && state.dsh.projectId === p.id && state.dsh.sessionId && state.dsh.models) return state.dsh.sessionId;
     const projectId = p.id;
+    const stillOwned = () => token === state.dsh.turnToken && state.activeProjectId === projectId;
     const qaPreset = await getQaPreset();
+    if (!stillOwned()) return null;
     const attachments = state.dsh.attachmentProjectId === projectId ? state.dsh.attachments || [] : [];
-    state.dsh = { projectId, sessionId: '', historySessionIds: [], skills: [], commands: [], models: null, qaPreset, busy: false, turnToken: state.dsh.turnToken, attachments, attachmentProjectId: projectId };
+    state.dsh = { projectId, sessionId: '', historySessionIds: [], skills: [], commands: [], models: null, qaPreset, busy: false, turnToken: token, attachments, attachmentProjectId: projectId };
     updateDshChrome();
     if (!p.workspacePath) {
       const workspace = await api(`api/projects/${projectId}/workspace`, { method: 'POST', body: {} });
       p.workspacePath = workspace.path;
     }
+    if (!stillOwned()) return null;
     let sessionId = p.dshSessionId || '';
     let archivedSessionIds = Array.isArray(p.dshSessionHistory) ? [...p.dshSessionHistory] : [];
     const sessionItems = await readDshSessionList();
+    if (!stillOwned()) return null;
     let models;
     let needsNewSession = !sessionId;
     let replacedIncompatibleSession = false;
@@ -1467,6 +1474,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     if (!sessionId && !allowSessionChanges) {
       throw new DshSessionRecoveryError('unbound', '本项目当前没有绑定 DSH 会话。');
     }
+    if (!stillOwned()) return null;
     const historicalSessions = findDshHistoricalSessions({
       items: sessionItems,
       linkedSessionId: sessionId,
@@ -1485,6 +1493,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       p.dshSessionHistory = nextArchivedSessionIds;
       archivedSessionIds = nextArchivedSessionIds;
     }
+    if (!stillOwned()) return null;
     if (needsNewSession) {
       const created = await dshRpc('session/create', { request: { cwd: p.workspacePath, agentPreset: qaPreset.id } });
       sessionId = created.sessionId;
@@ -1496,11 +1505,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
       models = await dshRpc('models/catalog', {});
       if (replacedIncompatibleSession) toast(`原 DSH 会话已保留，已新建并绑定 DSH ${qaPreset.name} 会话`, 'ok');
     }
+    if (!stillOwned()) return null;
     const [skillResult, commandResult] = await Promise.all([
       dshRpc('skills/list', { request: { sessionId } }),
       dshRpc('commands/list', { agentId: sessionId }),
     ]);
-    if (state.activeProjectId !== projectId) return sessionId;
+    if (!stillOwned()) return null;
     state.dsh.projectId = projectId;
     state.dsh.sessionId = sessionId;
     state.dsh.historySessionIds = historySessionIds;
@@ -1904,6 +1914,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   async function sendDshMessage(text) {
     const project = state.activeProject;
     const projectId = state.activeProjectId;
+    if (!project || project.id !== projectId) return;
     const drafts = [...state.dsh.attachments];
     const token = ++state.dsh.turnToken;
     const uploadController = new AbortController();
@@ -1913,8 +1924,10 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     updateChatUI();
     try {
       const hasRecoveryCard = Boolean($('.dsh-session-recovery', $('#chat-msgs')));
-      const sessionId = await ensureDshProject(project, { allowSessionChanges: !hasRecoveryCard });
-      if (token !== state.dsh.turnToken || projectId !== state.activeProjectId) return;
+      const sessionId = await ensureDshProject(project, { allowSessionChanges: !hasRecoveryCard, token });
+      if (!sessionId || token !== state.dsh.turnToken || projectId !== state.activeProjectId) return;
+      if (state.dsh.projectId !== projectId || state.dsh.sessionId !== sessionId) return;
+      if (drafts.length && state.dsh.attachmentProjectId !== projectId) return;
       const commandName = text.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s|$)/i)?.[1]?.toLowerCase();
       const command = commandName && state.dsh.commands.find((item) => item.name === commandName);
       if (command && drafts.length && !command.input?.attachments) {
@@ -4591,7 +4604,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     $('#app-version').addEventListener('click', openReleaseHistory);
     $('#btn-back-dsh').addEventListener('click', () => {
       // 通知 DSH 宿主关闭工作台面板，回到 DSH 主页面
-      try { window.parent?.postMessage({ source: 'dsh-qa', type: 'close-panel' }, '*'); } catch (e) { /* ignore */ }
+      try { window.parent?.postMessage({ source: 'dsh-qa', type: 'close-panel' }, window.location.origin); } catch (e) { /* ignore */ }
       if (!state.dshEmbedded) toast('请从 DSH 侧边栏的工作台面板中返回', 'err');
     });
     $('#btn-collapse-rail').addEventListener('click', () => toggleLayoutPane('rail'));
@@ -4755,6 +4768,12 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     });
     window.addEventListener('resize', syncAssistantPanelAccessibility);
     window.addEventListener('resize', syncProjectDetailActions);
+    window.addEventListener('message', (event) => {
+      if (window.parent !== window || !window.opener || event.source !== window || event.origin !== window.location.origin) return;
+      if (event.data?.source === 'dsh-qa' && event.data?.type === 'close-panel') {
+        try { window.close(); } catch { /* popup may already be closed */ }
+      }
+    });
     document.addEventListener('keydown', (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !$('#modal-root .modal')) { event.preventDefault(); openCommandPalette(); }
       if (event.key === 'Escape') {
