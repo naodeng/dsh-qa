@@ -81,7 +81,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   const THEME_VALUES = ['system', 'light', 'dark'];
   const DEFAULT_APP_INFO = {
     currentVersion: '0.8.2', latestVersion: '0.8.2', isOutdated: false,
-    dshVersion: 'dsh-v0.3.0-rc.1',
+    dshVersion: 'dsh-v0.4.0-rc.1',
     repositoryUrl: 'https://github.com/naodeng/dsh-qa',
     websiteZhUrl: 'https://inaodeng.com/zh-cn/dsh-qa/',
     websiteEnUrl: 'https://inaodeng.com/en/dsh-qa/',

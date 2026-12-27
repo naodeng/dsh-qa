@@ -58,13 +58,20 @@ test('DSH capability failures remain visible instead of becoming empty success',
   assert.match(app, /const \[skillResult, commandResult\] = await Promise\.all\(/);
 });
 
-test('QA preset uses the supported PTC workflow engine package', () => {
-  assert.equal(
-    qaPreset.includes('@deepseek-ai/dsh-workflow-worker-thread'),
-    false,
-    'QA preset still references the removed worker-thread workflow package',
-  );
-  assert.match(qaPreset, /- id: workflow-ptc\n\s+name: '@deepseek-ai\/dsh-workflow-ptc'/);
+test('presets do not mount the workflow and Ralph rows removed in Harness 0.3.0-rc.3', () => {
+  for (const [name, preset] of [['qa', qaPreset], ['quality-control', qualityControlPreset]]) {
+    for (const retired of [
+      '@deepseek-ai/dsh-workflow-ptc',
+      '@deepseek-ai/dsh-tool-workflow',
+      '@deepseek-ai/dsh-tool-ralph',
+      '@deepseek-ai/dsh-workflow-worker-thread',
+    ]) {
+      assert.equal(preset.includes(retired), false, `${name} preset still references removed package ${retired}`);
+    }
+    assert.doesNotMatch(preset, /^\s+workflowEngine:/m, `${name} preset still isolates the removed workflowEngine service`);
+    assert.match(preset, /- id: tool-subagent\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
+    assert.match(preset, /- id: tool-subagent-fork\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
+  }
 });
 
 test('QA preset uses the current persona config schema', () => {
@@ -191,7 +198,6 @@ test('quality-control is an independent Harness 0.1.7 bundle', () => {
   );
   assert.doesNotMatch(qualityControlPreset, /^\s+text:/m, 'quality-control still uses the retired text config key');
   assert.doesNotMatch(qualityControlPreset, /dsh-workflow-worker-thread/);
-  assert.match(qualityControlPreset, /- id: workflow-ptc\n\s+name: '@deepseek-ai\/dsh-workflow-ptc'/);
 });
 
 test('preset installers use profile bundles instead of the retired directory model', () => {
