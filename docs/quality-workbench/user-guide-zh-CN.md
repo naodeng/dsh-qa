@@ -58,7 +58,7 @@ npx --yes @deepseek-ai/dsh plugin --profile web update dsh-qa
 npx --yes @deepseek-ai/dsh web
 ```
 
-重启后，在 DSH 侧边栏打开「质量工作台」。主插件包提供一个统一的 `qa` preset（测试模式），其中同时包含软件测试与研发全流程质量控制协议；原 `quality-control` preset 已合并到 `qa` 并移除，已有 `quality-control` 会话需要新建会话。
+重启后，在 DSH 侧边栏打开「质量工作台」。主插件包提供一个统一的 `qa` preset（测试模式），其中同时包含软件测试与研发全流程质量控制协议；原 `quality-control` preset 已合并到 `qa` 并移除，已有 `quality-control` 会话需要新建会话。如曾单独安装过 `dsh-qa-quality-control` bundle 或 `preset/quality-control`，请先从对应 profile 移除或禁用该 bundle，并把 profile 默认 preset 改回 `qa`。
 
 ### 3.2 DSH Web：从 Harness 源码仓库启动
 

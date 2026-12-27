@@ -79,6 +79,9 @@ test('QA preset merges the quality-control role protocol instead of shipping a s
   assert.match(qaPreset, /Apply these role boundaries:/);
   assert.match(qaPreset, /Every cross-role handoff must use/);
   assert.match(qaPreset, /Release evaluates readiness, blockers, rollback/);
+  assert.match(qaPreset, /do not treat chat history, role names, plans, or\s+expectations as proof/);
+  assert.match(qaPreset, /Every role report must preserve:/);
+  assert.match(qaPreset, /Do not silently modify workflow rules, skills,\s+prompts, or project records/);
   assert.match(qaPreset, /tool-dsh-qa\n\s+name: 'dsh-qa\/tools'/);
   assert.doesNotMatch(qaPreset, /id: quality-control/);
   assert.equal(fs.existsSync(path.join(root, 'preset/quality-control/cordis.patch.yml')), false);

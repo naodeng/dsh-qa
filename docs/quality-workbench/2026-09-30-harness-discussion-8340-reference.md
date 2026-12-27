@@ -40,7 +40,7 @@ Discussion #8340 强调“实际副本和依赖版本必须一起核对”。这
 2. 在 Plugins 页面卸载 dsh-qa；只移除包，不删除 `~/.dsh/dsh-qa/data.json`。
 3. 安装已发布的 `dsh-qa` 包名，或安装明确 tag/commit 的 Git 版本；不要重复 Retry 同一个未变化的 Git URL。
 4. 检查 desktop profile 的 lockfile、安装目录版本和数据 schema 是否一致。
-5. 先验证插件加载和正常对话，再验证 Workbench、`qa` preset、`quality-control` preset 以及刷新/重启恢复。
+5. 先验证插件加载和正常对话，再验证 Workbench、`qa` preset、`quality-control` preset 以及刷新/重启恢复。（后续去向：原 `quality-control` preset 已在单 preset 合并中移除，验证只需覆盖 `qa` preset。）
 
 ## 参考来源
 

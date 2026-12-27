@@ -46,6 +46,10 @@ test.describe('DeepSeek Harness host compatibility', () => {
     const catalog = await rpc(page, 'agentPresets/list', {});
     const preset = (catalog.presets || []).find((item) => item.id === 'qa');
     expect(preset, 'Harness did not expose the qa preset').toBeTruthy();
+    expect(
+      (catalog.presets || []).some((item) => item.id === 'quality-control'),
+      'The removed quality-control preset should not be exposed',
+    ).toBe(false);
 
     const created = await rpc(page, 'session/create', { request: { agentPreset: preset.id } });
     expect(created.sessionId).toBeTruthy();
