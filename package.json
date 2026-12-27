@@ -1,7 +1,7 @@
 {
   "name": "dsh-qa",
   "version": "0.8.2",
-  "description": "dsh-qa QA Workbench: a local software testing workbench plugin for DeepSeek Harness. Project/iteration dual-mode, full-flow requirements / test cases / defects / milestones / reports, native QA preset, settings, release history, kanban and calendar.",
+  "description": "dsh-qa QA Workbench: a local software testing workbench plugin for DeepSeek Harness. Project/iteration dual-mode, full-flow requirements / test cases / defects / milestones / reports, unified QA and quality-control preset, settings, release history, kanban and calendar.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -11,7 +11,6 @@
     "./icon": "./icon.svg",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./preset/qa/cordis.patch.yml": "./preset/qa/cordis.patch.yml",
-    "./preset/quality-control/cordis.patch.yml": "./preset/quality-control/cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -21,8 +20,7 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./preset/qa/cordis.patch.yml",
-        "./preset/quality-control/cordis.patch.yml"
+        "./preset/qa/cordis.patch.yml"
       ]
     },
     "client": {

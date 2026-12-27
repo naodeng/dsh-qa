@@ -21,7 +21,7 @@
 ├── server/                      # 独立工作台服务、存储、路由、SSE 和质量域
 │   └── quality/                 # 质量任务、执行、证据、门禁和报告模块
 ├── public/                      # 原生 HTML/CSS/JavaScript 前端，无生产构建步骤
-├── preset/                      # QA 与 quality-control preset 及其安装元数据
+├── preset/                      # 统一 qa preset（含研发全流程质控协议）及其安装元数据
 ├── scripts/                     # 安装脚本和测试运行器
 ├── CONTRIBUTING.md              # 开发、验证、文档和发布约定
 ├── test/                        # 唯一测试工作区：源码、数据、结果和安装说明

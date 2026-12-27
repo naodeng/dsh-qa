@@ -18,10 +18,7 @@ const readJson = relativePath => {
 };
 const packageManifest = readJson('package.json');
 const qaPreset = readText('preset/qa/cordis.patch.yml');
-const qualityControlManifest = readJson('preset/quality-control/package.json');
-const qualityControlPreset = readText('preset/quality-control/cordis.patch.yml');
 const qaInstaller = readText('scripts/install-qa-preset.sh');
-const qualityControlInstaller = readText('scripts/install-quality-control-preset.sh');
 const hostConfig = readText('test/playwright.host.config.js');
 const qaTools = readText('lib/tools.js');
 const source = `${app}\n${rpcContract}`;
@@ -58,20 +55,18 @@ test('DSH capability failures remain visible instead of becoming empty success',
   assert.match(app, /const \[skillResult, commandResult\] = await Promise\.all\(/);
 });
 
-test('presets do not mount the workflow and Ralph rows removed in Harness 0.3.0-rc.3', () => {
-  for (const [name, preset] of [['qa', qaPreset], ['quality-control', qualityControlPreset]]) {
-    for (const retired of [
-      '@deepseek-ai/dsh-workflow-ptc',
-      '@deepseek-ai/dsh-tool-workflow',
-      '@deepseek-ai/dsh-tool-ralph',
-      '@deepseek-ai/dsh-workflow-worker-thread',
-    ]) {
-      assert.equal(preset.includes(retired), false, `${name} preset still references removed package ${retired}`);
-    }
-    assert.doesNotMatch(preset, /^\s+workflowEngine:/m, `${name} preset still isolates the removed workflowEngine service`);
-    assert.match(preset, /- id: tool-subagent\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
-    assert.match(preset, /- id: tool-subagent-fork\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
+test('QA preset does not mount the workflow and Ralph rows removed in Harness 0.3.0-rc.3', () => {
+  for (const retired of [
+    '@deepseek-ai/dsh-workflow-ptc',
+    '@deepseek-ai/dsh-tool-workflow',
+    '@deepseek-ai/dsh-tool-ralph',
+    '@deepseek-ai/dsh-workflow-worker-thread',
+  ]) {
+    assert.equal(qaPreset.includes(retired), false, `qa preset still references removed package ${retired}`);
   }
+  assert.doesNotMatch(qaPreset, /^\s+workflowEngine:/m, 'qa preset still isolates the removed workflowEngine service');
+  assert.match(qaPreset, /- id: tool-subagent\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
+  assert.match(qaPreset, /- id: tool-subagent-fork\n\s+name: '@deepseek-ai\/dsh-tool-subagent'/);
 });
 
 test('QA preset uses the current persona config schema', () => {
@@ -79,35 +74,42 @@ test('QA preset uses the current persona config schema', () => {
   assert.doesNotMatch(qaPreset, /^(\s+)text:/m, 'QA persona still uses the retired text config key');
 });
 
+test('QA preset merges the quality-control role protocol instead of shipping a second preset', () => {
+  assert.match(qaPreset, /BA\/business analyst, PM\/project manager/);
+  assert.match(qaPreset, /Apply these role boundaries:/);
+  assert.match(qaPreset, /Every cross-role handoff must use/);
+  assert.match(qaPreset, /Release evaluates readiness, blockers, rollback/);
+  assert.match(qaPreset, /tool-dsh-qa\n\s+name: 'dsh-qa\/tools'/);
+  assert.doesNotMatch(qaPreset, /id: quality-control/);
+  assert.equal(fs.existsSync(path.join(root, 'preset/quality-control/cordis.patch.yml')), false);
+  assert.equal(fs.existsSync(path.join(root, 'scripts/install-quality-control-preset.sh')), false);
+});
+
 test('preset persona prefixes only use variables registered by DSH', () => {
-  for (const [name, preset] of [['qa', qaPreset], ['quality-control', qualityControlPreset]]) {
-    const variables = [...preset.matchAll(/\{\{([a-z][a-z0-9_-]*)\}\}/gi)].map((match) => match[1]);
-    assert.ok(
-      variables.every((variable) => ['model', 'provider'].includes(variable)),
-      `${name} preset uses an unregistered prompt variable: ${variables.find((variable) => !['model', 'provider'].includes(variable))}`,
-    );
-  }
+  const variables = [...qaPreset.matchAll(/\{\{([a-z][a-z0-9_-]*)\}\}/gi)].map((match) => match[1]);
+  assert.ok(
+    variables.every((variable) => ['model', 'provider'].includes(variable)),
+    `qa preset uses an unregistered prompt variable: ${variables.find((variable) => !['model', 'provider'].includes(variable))}`,
+  );
 });
 
-test('presets do not mount the removed list-agents subpath export', () => {
-  for (const [name, preset] of [['qa', qaPreset], ['quality-control', qualityControlPreset]]) {
-    assert.match(preset, /name: '@deepseek-ai\/dsh-tool-subagent-control'/, `${name} preset must keep the main control plugin`);
-    assert.doesNotMatch(
-      preset,
-      /@deepseek-ai\/dsh-tool-subagent-control\/list-agents/,
-      `${name} preset references a subpath removed in Harness 0.2.2-rc.1`,
-    );
-  }
+test('QA preset does not mount the removed list-agents subpath export', () => {
+  assert.match(qaPreset, /name: '@deepseek-ai\/dsh-tool-subagent-control'/, 'qa preset must keep the main control plugin');
+  assert.doesNotMatch(
+    qaPreset,
+    /@deepseek-ai\/dsh-tool-subagent-control\/list-agents/,
+    'qa preset references a subpath removed in Harness 0.2.2-rc.1',
+  );
 });
 
-test('Harness 0.1.7 main bundle declares the QA and quality-control presets', () => {
+test('Harness 0.1.7 main bundle declares the unified QA preset', () => {
   assert.deepEqual(packageManifest.dsh?.bundle?.patch, [
     './cordis.patch.yml',
     './preset/qa/cordis.patch.yml',
-    './preset/quality-control/cordis.patch.yml',
   ]);
   assert.match(qaPreset, /- id: preset-qa\n\s+name: '@deepseek-ai\/dsh-agent-preset'/);
   assert.match(qaPreset, /config:\n\s+id: qa[\s\S]*?order: 5[\s\S]*?plugins:/);
+  assert.doesNotMatch(qaPreset, /id: quality-control/);
   assert.doesNotMatch(qaPreset, /\.agent-presets/);
 });
 
@@ -169,7 +171,7 @@ test('QA preset instructs the model to keep tool arguments strict JSON', () => {
 test('published package shape exposes bundle patches and removes legacy preset sources', () => {
   assert.equal(packageManifest.exports?.['./cordis.patch.yml'], './cordis.patch.yml');
   assert.equal(packageManifest.exports?.['./preset/qa/cordis.patch.yml'], './preset/qa/cordis.patch.yml');
-  assert.equal(packageManifest.exports?.['./preset/quality-control/cordis.patch.yml'], './preset/quality-control/cordis.patch.yml');
+  assert.equal(packageManifest.exports?.['./preset/quality-control/cordis.patch.yml'], undefined);
   assert.equal(packageManifest.exports?.['./icon'], './icon.svg');
   assert.ok(packageManifest.files?.includes('preset'), 'published package must include preset bundles');
   assert.ok(packageManifest.files?.includes('icon.svg'), 'published package must include the plugin icon');
@@ -177,6 +179,8 @@ test('published package shape exposes bundle patches and removes legacy preset s
   for (const legacyPath of [
     'preset/qa/agent.cordis.yml',
     'preset/qa/preset.yml',
+    'preset/quality-control/cordis.patch.yml',
+    'preset/quality-control/package.json',
     'preset/quality-control/agent.cordis.yml',
     'preset/quality-control/preset.yml',
   ]) {
@@ -184,65 +188,36 @@ test('published package shape exposes bundle patches and removes legacy preset s
   }
 });
 
-test('quality-control is an independent Harness 0.1.7 bundle', () => {
-  assert.equal(qualityControlManifest.name, 'dsh-qa-quality-control');
-  assert.equal(qualityControlManifest.version, packageManifest.version, 'quality-control bundle must share the release version');
-  assert.deepEqual(qualityControlManifest.dsh?.bundle?.patch, './cordis.patch.yml');
-  assert.match(qualityControlPreset, /- id: preset-quality-control\n\s+name: '@deepseek-ai\/dsh-agent-preset'/);
-  assert.match(qualityControlPreset, /config:\n\s+id: quality-control[\s\S]*?order: 6[\s\S]*?plugins:/);
-  assert.match(qualityControlPreset, /- id: persona\n\s+name: '@deepseek-ai\/dsh-persona'\n\s+config:\n\s+prefix:/);
-  assert.match(
-    qualityControlPreset,
-    /- id: plan-mode\n\s+name: '@deepseek-ai\/dsh-plan-mode'\n\s+config:\n\s+section:\s*\|\n\s+\S/,
-    'quality-control plan mode must provide a non-empty section config',
-  );
-  assert.doesNotMatch(qualityControlPreset, /^\s+text:/m, 'quality-control still uses the retired text config key');
-  assert.doesNotMatch(qualityControlPreset, /dsh-workflow-worker-thread/);
-});
-
 test('preset installers use profile bundles instead of the retired directory model', () => {
-  for (const [name, installer] of [
-    ['qa', qaInstaller],
-    ['quality-control', qualityControlInstaller],
-  ]) {
-    assert.match(installer, /--profile/ , `${name} installer must expose a profile option`);
-    assert.match(installer, /plugin --profile/, `${name} installer must use dsh plugin profile management`);
-    assert.match(installer, /link:/, `${name} installer must install the local bundle by link`);
-    assert.doesNotMatch(installer, /\.agent-presets/, `${name} installer still targets the retired preset directory`);
-    assert.doesNotMatch(installer, /\bcp\s+/, `${name} installer still copies preset files directly`);
-  }
+  assert.match(qaInstaller, /--profile/, 'qa installer must expose a profile option');
+  assert.match(qaInstaller, /plugin --profile/, 'qa installer must use dsh plugin profile management');
+  assert.match(qaInstaller, /link:/, 'qa installer must install the local bundle by link');
+  assert.doesNotMatch(qaInstaller, /\.agent-presets/, 'qa installer still targets the retired preset directory');
+  assert.doesNotMatch(qaInstaller, /\bcp\s+/, 'qa installer still copies preset files directly');
 });
 
 test('preset installers reject missing option values before invoking DSH', () => {
-  for (const script of [
-    'scripts/install-qa-preset.sh',
-    'scripts/install-quality-control-preset.sh',
-  ]) {
-    for (const option of ['--profile', '--dsh']) {
-      const result = spawnSync('bash', [path.join(root, script), option, '--dry-run'], {
-        cwd: root,
-        env: { ...process.env, DSH_BIN: 'true' },
-        encoding: 'utf8',
-      });
-      assert.notEqual(result.status, 0, `${script} accepted ${option} without a value`);
-    }
-  }
-});
-
-test('preset installers dry-run without claiming installation completed', () => {
-  for (const script of [
-    'scripts/install-qa-preset.sh',
-    'scripts/install-quality-control-preset.sh',
-  ]) {
-    const result = spawnSync('bash', [path.join(root, script), '--profile', 'web', '--dry-run'], {
+  const script = 'scripts/install-qa-preset.sh';
+  for (const option of ['--profile', '--dsh']) {
+    const result = spawnSync('bash', [path.join(root, script), option, '--dry-run'], {
       cwd: root,
       env: { ...process.env, DSH_BIN: 'true' },
       encoding: 'utf8',
     });
-    assert.equal(result.status, 0, `${script} dry-run failed`);
-    assert.match(result.stdout, /DRY-RUN/);
-    assert.doesNotMatch(result.stdout, /完成|completed/i);
+    assert.notEqual(result.status, 0, `${script} accepted ${option} without a value`);
   }
+});
+
+test('preset installers dry-run without claiming installation completed', () => {
+  const script = 'scripts/install-qa-preset.sh';
+  const result = spawnSync('bash', [path.join(root, script), '--profile', 'web', '--dry-run'], {
+    cwd: root,
+    env: { ...process.env, DSH_BIN: 'true' },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${script} dry-run failed`);
+  assert.match(result.stdout, /DRY-RUN/);
+  assert.doesNotMatch(result.stdout, /完成|completed/i);
 });
 
 test('host smoke supports the exact Harness releases in the compatibility matrix', () => {
@@ -251,6 +226,7 @@ test('host smoke supports the exact Harness releases in the compatibility matrix
   assert.match(hostConfig, /dsh-v0\.1\.7-rc\.2/);
   assert.match(hostConfig, /dsh-v0\.2\.0-rc\.2/);
   assert.match(hostConfig, /dsh-v0\.3\.0-rc\.1/);
+  assert.match(hostConfig, /dsh-v0\.4\.0-rc\.1/);
   assert.match(hostConfig, /supportedHostVersions/);
   assert.doesNotMatch(hostConfig, /dsh-v0\.1\.6-alpha\.1/);
 });
@@ -262,13 +238,16 @@ test('DSH follow opens the Harness Remote stream WebSocket', () => {
   assert.equal(app.includes('`${scheme}//${location.host}/api`'), false, 'follow still uses the retired WebSocket path');
 });
 
-test('settings exposes quality-control as part of the main bundle', () => {
-  assert.match(app, /id="st-quality-control"/);
-  assert.match(app, /settings\.qualityControlPresetTip/);
+test('settings exposes only the unified qa preset as part of the main bundle', () => {
+  assert.match(app, /id="st-qa-preset"/);
   assert.match(app, /settings\.presetInstalled/);
   assert.match(app, /settings\.presetPluginOnly/);
+  assert.doesNotMatch(app, /id="st-quality-control"/);
+  assert.doesNotMatch(app, /qualityControlPreset/);
   assert.doesNotMatch(app, /id="st-qc-install"/);
   assert.doesNotMatch(app, /openPresetInstallGuide/);
+  const i18n = readText('public/i18n.js');
+  assert.doesNotMatch(i18n, /qualityControlPreset/);
 });
 
 test('settings does not expose a separate quality-control installer', () => {
@@ -278,18 +257,14 @@ test('settings does not expose a separate quality-control installer', () => {
 });
 
 test('preset installers reject the Electron-managed desktop profile', () => {
-  for (const script of [
-    'scripts/install-qa-preset.sh',
-    'scripts/install-quality-control-preset.sh',
-  ]) {
-    const result = spawnSync('bash', [path.join(root, script), '--profile', 'desktop', '--dry-run'], {
-      cwd: root,
-      env: { ...process.env, DSH_BIN: 'true' },
-      encoding: 'utf8',
-    });
-    assert.notEqual(result.status, 0, `${script} must reject the Electron-managed desktop profile`);
-    assert.match(`${result.stdout}\n${result.stderr}`, /desktop|Electron|桌面/i);
-  }
+  const script = 'scripts/install-qa-preset.sh';
+  const result = spawnSync('bash', [path.join(root, script), '--profile', 'desktop', '--dry-run'], {
+    cwd: root,
+    env: { ...process.env, DSH_BIN: 'true' },
+    encoding: 'utf8',
+  });
+  assert.notEqual(result.status, 0, `${script} must reject the Electron-managed desktop profile`);
+  assert.match(`${result.stdout}\n${result.stderr}`, /desktop|Electron|桌面/i);
 });
 
 test('settings exposes system, light and dark theme controls', () => {

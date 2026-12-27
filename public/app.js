@@ -4449,7 +4449,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <div class="settings-section-head"><div><h4 id="settings-presets-title">${esc(t('settings.presets'))}</h4><p>${esc(t('settings.presetsTip'))}</p></div></div>
         <dl class="about-grid preset-grid">
           <div class="about-item" id="st-qa-preset"><dt>${esc(t('settings.qaPreset'))}</dt><dd><code>qa</code><span class="about-status">${esc(presetStatus)}</span></dd><p class="field-note">${esc(t('settings.qaPresetTip'))}</p></div>
-          <div class="about-item" id="st-quality-control"><dt>${esc(t('settings.qualityControlPreset'))}</dt><dd><code>quality-control</code><span class="about-status">${esc(presetStatus)}</span></dd><p class="field-note">${esc(t('settings.qualityControlPresetTip'))}</p></div>
         </dl>
       </section>
       <section class="settings-section about-section" aria-labelledby="settings-about-title">

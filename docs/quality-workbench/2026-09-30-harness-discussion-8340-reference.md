@@ -21,7 +21,7 @@ Discussion #8340 最值得复用的不是某一条 API 修改，而是排查顺�
 | `settingsScope` 被删除并替换为新设置契约 | 当前仓库没有 `settingsScope` 或 `configForms` 调用 | 无直接命中 |
 | Session v4 要求生产者拥有 `source.kind` | [`lib/index.js`](../../lib/index.js) 已把旧 `kind: plugin` 归一化为 `plugin:<owner>`，并有对应单元测试 | 已有兼容处理；仍需正常对话轮验证 |
 | `link:` 本地插件可能变成悬空软链 | 当前 desktop profile 的 `node_modules/dsh-qa` 不是软链；用户使用的是 Git URL | 不是当前截图的首要原因；若改用本地 link 仍需单独检查 |
-| 激活成功但 patch 条目没有提供下游所需服务 | 当前 bundle 的 patch 条目 id 位于 [`cordis.patch.yml`](../../cordis.patch.yml)、[`preset/qa/cordis.patch.yml`](../../preset/qa/cordis.patch.yml) 和 [`preset/quality-control/cordis.patch.yml`](../../preset/quality-control/cordis.patch.yml) | 当前没有 pending 证据；保留为 Host Smoke 检查项 |
+| 激活成功但 patch 条目没有提供下游所需服务 | 当前 bundle 的 patch 条目 id 位于 [`cordis.patch.yml`](../../cordis.patch.yml) 和 [`preset/qa/cordis.patch.yml`](../../preset/qa/cordis.patch.yml)（原 `preset/quality-control/cordis.patch.yml` 已在后续单 preset 合并中移除） | 当前没有 pending 证据；保留为 Host Smoke 检查项 |
 | 同机多个副本、旧依赖和旧进程互相遮蔽 | desktop lockfile 仍解析 dsh-qa `0.6.0/schema 4`，数据已是 `schema 5`，磁盘目录却是 `0.7.1/schema 5` | 与当前“数据库版本过新”最吻合 |
 
 ## 对当前两个症状的帮助
