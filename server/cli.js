@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // 独立运行入口：node server/cli.js
 process.env.QA_DATA_DIR ??= new URL('../data', import.meta.url).pathname;
 

@@ -3,10 +3,10 @@
 # dsh-qa · 质量工作台
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.8.2-informational)]()
+[![Version](https://img.shields.io/badge/version-0.8.3-informational)]()
 [![NPM 总下载量](https://img.shields.io/npm/dt/dsh-qa?label=NPM%20%E6%80%BB%E4%B8%8B%E8%BD%BD%E9%87%8F&logo=npm)](https://www.npmjs.com/package/dsh-qa)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)]()
-[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
+[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%207%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
 
 <p align="center">
   <img src="./assets/dsh-qa-github-social-preview.jpg" alt="dsh-qa：DeepSeek Harness 本地 QA 工作台" width="960">
@@ -103,7 +103,7 @@ qabench
 - 看板实时更新用于同一台机器上的多个窗口，不会同步给其他团队成员。
 - 质量任务可采集受支持的本地 Git diff 快照；dsh-qa 不监听远端仓库变化，也不会自动拉取代码。
 - 当前没有 WPS 或禅道连接器。模型、密钥和权限由 DSH 管理。
-- 已在 DeepSeek Harness `dsh-v0.4.0-rc.1` 上验证：qa Host Smoke 6 passed（验证日期：2026-12-27），单元/API 与 E2E 测试通过（验证日期：2026-12-27）。当前开发版移除了 Harness 0.3.0-rc.3 已退役的 workflow/Ralph preset 行，修复在 Harness 0.4.0-rc.1 上恢复旧 QA 会话失败的问题；dsh-qa 0.8.2 修复了 QA Skills 官网卡片结构调整后的目录解析问题；0.8.1 已改用 `models/catalog`，修复 0.8.0 在 Harness 0.3.0-rc.1 上因 `session/modelCatalog` 退役而出现的模型目录 404。
+- 2026-12-27 在 DeepSeek Harness `dsh-v0.4.0-rc.1` 上通过 7 项隔离宿主测试。dsh-qa 0.8.3 恢复旧 `qa` 会话及历史消息展示，新增测试计划工作台、人工执行和按范围回归。
 - 原 `quality-control` preset 已合并到统一的 `qa` preset：已有 `quality-control` 会话需要新建会话；如曾单独安装过 `dsh-qa-quality-control` bundle 或 `preset/quality-control`，请先从对应 profile 移除或禁用该 bundle，并把 profile 默认 preset 改回 `qa`。
 - dsh-qa 已在 DeepSeek Harness `v0.2.3-alpha.2` 上测试通过（验证日期：2026-12-03）。
 - 已在 DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) 上手动验证 dsh-qa 插件集成（验证日期：2026-11-06）。

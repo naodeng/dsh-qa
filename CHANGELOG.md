@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.3 - 2026-12-27
+
+## 中文
+
+- 修复 DeepSeek Harness 0.4.0-rc.1 无法恢复旧 `qa` 会话的问题，并恢复工作台中 v4 用户消息的显示。
+- 新增测试计划工作台、人工执行记录、按范围回归和显式项目关闭。需求覆盖按已评审的计划计算，门禁保留风险与例外证据。
+- 修复新建弹窗中名称框抢回焦点、方向键无法切换项目与迭代的问题。
+- 修复 npm 安装后无法直接运行 `qabench` 的问题。
+
+### 升级提示
+
+研发质量控制协议已合入 `qa`。独立的 `quality-control` 预设、安装脚本和包导出已移除。旧 `qa` 会话可继续使用，旧 `quality-control` 会话需新建。若曾单独安装 `dsh-qa-quality-control` 或链接 `preset/quality-control`，请先从对应 profile 移除或禁用该 bundle，将默认预设改为 `qa`，再升级并重启 DSH。
+
+## English
+
+- Restore existing `qa` sessions on DeepSeek Harness 0.4.0-rc.1 and show v4 user messages in the workbench again.
+- Add a test plan workspace, manual execution records, scoped regression runs, and explicit project closure. Requirement coverage follows the reviewed plan, and quality gates retain risk and exception evidence.
+- Keep keyboard focus on the selected tab when switching between projects and iterations in the creation dialog.
+- Fix direct invocation of `qabench` after npm installation.
+
+### Upgrade notes
+
+The `qa` preset now includes the quality-control protocol. The separate `quality-control` preset, installer, and package export have been removed. Existing `qa` sessions can resume. Start a new session for previous `quality-control` work. If you installed `dsh-qa-quality-control` separately or linked `preset/quality-control`, remove or disable that bundle in the affected profile and set the default preset to `qa` before upgrading and restarting DSH.
+
 ## 0.8.2 - 2026-12-22
 
 ## 中文

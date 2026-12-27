@@ -1,6 +1,6 @@
 {
   "name": "dsh-qa",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "dsh-qa QA Workbench: a local software testing workbench plugin for DeepSeek Harness. Project/iteration dual-mode, full-flow requirements / test cases / defects / milestones / reports, unified QA and quality-control preset, settings, release history, kanban and calendar.",
   "type": "module",
   "main": "lib/index.js",

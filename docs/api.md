@@ -1,6 +1,6 @@
 # dsh-qa HTTP API 契约
 
-本文按当前路由实现整理，基线为 `v0.8.2` 加 2026-12-25 的 TASK-001–013 批次。只列已经存在的入口；计划中的 UI、额外工具和未实现接口单列在文末，不视为现状。实现入口是 `server/routes.js` 与 `server/quality/http-routes.js`，行为回归主要在 `test/unit/http-api.test.js` 和 `test/unit/harness-execution-api.test.js`。
+本文按当前路由实现整理，基线为 `v0.8.3`。只列已经存在的入口；计划中的 UI、额外工具和未实现接口单列在文末，不视为现状。实现入口是 `server/routes.js` 与 `server/quality/http-routes.js`，行为回归主要在 `test/unit/http-api.test.js` 和 `test/unit/harness-execution-api.test.js`。
 
 ## 1. 共同约定
 

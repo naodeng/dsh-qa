@@ -1,6 +1,6 @@
 # dsh-qa 架构与关键决策
 
-本文描述当前实现（发布基线 `v0.8.2`，包含 2026-12-25 的质量执行与计划 API 批次）的运行形态、数据边界和关键约束。目标路线见 [Backlog](./quality-workbench/backlog.md) 与 [M0–M5 Roadmap](./quality-workbench/2026-09-15-version-map.md#roadmap)；本文只记录已经存在的行为，不把未完成任务写成现状。
+本文描述当前实现（发布基线 `v0.8.3`）的运行形态、数据边界和关键约束。目标路线见 [Backlog](./quality-workbench/backlog.md) 与 [M0–M5 Roadmap](./quality-workbench/2026-09-15-version-map.md#roadmap)；本文只记录已经存在的行为，不把未完成任务写成现状。
 
 ## 1. 运行形态
 

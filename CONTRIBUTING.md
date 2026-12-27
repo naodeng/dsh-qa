@@ -78,7 +78,7 @@ npm pack --dry-run
 
 ## 文档治理
 
-- 当前路线、版本边界与里程碑：[版本语义与路线图](./docs/quality-workbench/2026-09-15-version-map.md)。当前发布基线是 `v0.8.2`，只有发布负责人明确决定后才能变更。
+- 当前路线、版本边界与里程碑：[版本语义与路线图](./docs/quality-workbench/2026-09-15-version-map.md)。当前发布基线是 `v0.8.3`，只有发布负责人明确决定后才能变更。
 - 需求、任务、依赖与完成证据：[Backlog](./docs/quality-workbench/backlog.md)。关闭任务前在对应行补日期、提交/测试/报告、环境和结论；未执行或失败单独写明。
 - 历史文档的 Keep/Update/Merge/Archive/Delete/Pending 去向：[历史文档核销](./docs/quality-workbench/2026-12-25-documentation-audit.md)。历史文件仍有价值的保留原位并注明设计依据地位，未经确认不删除。
 - 当前用户安装与使用：[中文指南](./docs/quality-workbench/user-guide-zh-CN.md) / [English guide](./docs/quality-workbench/user-guide-en.md)。
@@ -94,7 +94,7 @@ npm pack --dry-run
 
 ## 发布流程（仅发布负责人执行）
 
-发布是独立于实现完成的动作，必须先得到明确授权。当前发布基线为 `v0.8.2`；版本号只在实际发布决策后变更。以下步骤用于演练和记录，不代表本次贡献已经发布：
+发布是独立于实现完成的动作，必须先得到明确授权。当前发布基线为 `v0.8.3`；版本号只在实际发布决策后变更。以下步骤用于演练和记录，不代表本次贡献已经发布：
 
 1. 确认目标版本、发布范围、发布负责人和 Backlog/Roadmap 中必须满足的 DoD 与门禁证据。
 2. 在干净工作区确认分支、远端 SHA 与未提交改动；同步更新 `package.json`、`package-lock.json`、`CHANGELOG.md`、双语 README 的版本徽标/兼容性说明和相关路线文档（版本号与发布日期只在此步骤变更）。

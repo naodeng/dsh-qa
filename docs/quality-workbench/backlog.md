@@ -1,6 +1,6 @@
 # dsh-qa 统一需求池与实施任务（Backlog）
 
-基线为 `v0.8.2`（`8413638`）。本页维护需求状态、任务依赖和验收证据。[Roadmap](./2026-09-15-version-map.md#roadmap) 维护里程碑、发布边界及完成条件。版本号只在发布决策后变更。
+基线为 [v0.8.3](https://github.com/naodeng/dsh-qa/releases/tag/v0.8.3)（2026-12-27）。本页维护需求状态、任务依赖和验收证据。[Roadmap](./2026-09-15-version-map.md#roadmap) 维护里程碑、发布边界及完成条件。版本号只在发布决策后变更。
 
 > 实施记录（2026-12-25）：代码提交 `5e7274d`，在保留原有规划文档草稿的前提下关闭 GOV-001、GOV-004、GOV-006、GOV-016、GOV-017 与 TASK-001–013。验证：`npm run check:syntax` 129 files PASS；`npm test` 353 unit/API + 192 Chromium E2E PASS；`git diff --check` PASS；`npm pack --dry-run` 85 files，临时安装后 `/api/app-info` 与首页 200 PASS（Node v26.15.1、npm 11.21.3、Playwright 1.62.1，macOS）。GOV-018 的前置治理任务尚未完成，保持 OPEN。
 

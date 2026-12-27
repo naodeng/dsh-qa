@@ -6,7 +6,7 @@
 
 ## 1. 当前发布基线
 
-当前发布基线是 `v0.8.2`。该版本修复 QA Skills 官网卡片结构变化导致的目录解析问题；`v0.8.1` 修复了 DSH Harness `0.3.0-rc.1` 的模型目录 RPC 兼容问题；`v0.8.0` 的 v6 工作台界面改版记录见 [CHANGELOG.md](../../CHANGELOG.md)。npm、Git tag、GitHub Release 与宿主兼容性仍作为独立交付事实记录。
+当前发布基线是 `v0.8.3`。本版统一 QA 预设，恢复旧 QA 会话并扩展测试计划、执行与回归流程。`v0.8.2` 修复 QA Skills 官网卡片结构变化导致的目录解析问题；`v0.8.1` 修复了 DSH Harness `0.3.0-rc.1` 的模型目录 RPC 兼容问题；`v0.8.0` 的 v6 工作台界面改版记录见 [CHANGELOG.md](../../CHANGELOG.md)。npm、Git tag、GitHub Release 与宿主兼容性仍作为独立交付事实记录。
 
 下面这些事实不能混为一谈：
 
@@ -42,6 +42,8 @@
 
 `0.8.2` 作为 QA Skills 目录解析修复版发布：适配官网卡片结构调整，恢复官网技能目录展示，并使版本历史测试不再依赖固定首行版本。该版本不改变质量事实、执行边界或 provider 验收边界。
 
+`0.8.3`（2026-12-27）整合测试计划、人工执行、按范围回归与项目关闭，并修复 Harness 0.4.0-rc.1 的 QA 会话恢复。升级说明见 [GitHub Release](https://github.com/naodeng/dsh-qa/releases/tag/v0.8.3)，包版本见 [npm](https://www.npmjs.com/package/dsh-qa/v/0.8.3)。
+
 ## 2. 当前有效路线
 
 ```text
@@ -69,6 +71,8 @@ v0.4.1 Harness 0.1.6 Compatibility（历史基线）
         ↓
 0.8.2 QA Skills website catalog parsing fix
         ↓
+0.8.3 QA session recovery and test execution
+        ↓
 1.0.0 AI-Native QA Workbench
         ↓
 Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent、Autonomous QE
@@ -80,7 +84,7 @@ Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent�
 
 ## M0–M5 迭代路线图（Roadmap）
 
-从 `v0.8.2` 到 `1.0.0` 采用六个内部里程碑。2026-12-25：M0 的 18 个任务、M1 的 12 个任务、M2 的 7 个任务全部关闭；M3 的 TASK-016、TASK-017、TASK-018、TASK-021 已完成，真实业务回归、跨入口契约与发布准备继续按 Backlog 推进。以下为初估，覆盖开发及对应测试，未扣除共享工作，也未计入外部宿主准备、产品决策和原型确认等待时间。每轮结束按证据重新估算，日期与版本不自动绑定。
+从 `v0.8.3` 到 `1.0.0` 采用六个内部里程碑。2026-12-25：M0 的 18 个任务、M1 的 12 个任务、M2 的 7 个任务全部关闭；M3 的 TASK-016、TASK-017、TASK-018、TASK-021 已完成，真实业务回归、跨入口契约与发布准备继续按 Backlog 推进。以下为初估，覆盖开发及对应测试，未扣除共享工作，也未计入外部宿主准备、产品决策和原型确认等待时间。每轮结束按证据重新估算，日期与版本不自动绑定。
 
 | 里程碑 · 任务明细 | 范围 | 数量 | 人日 | 准入与交付 |
 | --- | --- | ---: | ---: | --- |
@@ -97,7 +101,7 @@ Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent�
 1. 先用 GOV-001 核对版本、工作区和测试边界。GOV-016、017 建立需求和路线映射，GOV-007、008 修正文档入口与能力声明。
 2. GOV-002–004 收敛协作、贡献和语法检查。同步启动 TASK-001，以隔离数据重现双任务误判、重复版本及风险丢失，配套 TASK-002、004、006、007 分别修复。
 3. GOV-009、010 对照实际代码梳理架构与接口。GOV-011 将历史遗留关联到需求 ID，再复核 GOV-016、017。其余任务按 Backlog 的直接依赖推进，GOV-018 汇总治理验收。
-4. 保留 v0.8.2 已发布事实。M1 重点审查误放行、误阻断与会话归属。只有对应修复、完整回归、升级兼容和发布预检有证据，才评估 `v0.8.3` 候选范围。新增能力、重大策略调整单独评审，暂不启用 `0.9.0` 节点。
+4. `v0.8.3` 纳入 #30 和 #31 的变更。升级前请阅读 [发布说明](../../CHANGELOG.md)，原 `quality-control` 会话需新建。后续里程碑仍按各自验收条件评估。
 
 ### 各里程碑完成条件（Definition of Done）
 
@@ -155,6 +159,7 @@ Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent�
 | `0.8.0` | Released | Workbench v6 redesign | 如何让核心 QA 工作流在桌面、平板和手机上更清晰、可访问且可操作？ | 改变质量事实、执行边界或 provider 验收 |
 | `0.8.1` | Released | DSH 0.3.0-rc.1 model catalog compatibility | 如何在 DSH 升级后继续读取模型目录？ | 改变质量事实、执行边界或 provider 验收 |
 | `0.8.2` | Released | QA Skills website catalog parsing fix | 如何在官网卡片结构调整后继续浏览 QA Skills 目录？ | 改变质量事实、执行边界或 provider 验收 |
+| `0.8.3` | Released | QA session recovery and test execution | 如何恢复 QA 会话、执行测试计划并按范围回归？ | 真实 Provider 验收、自动发布 |
 | `1.0.0` | Planned | AI-Native QA Workbench | 如何把 Panel、执行、智能分析和受控 Agent Loop 收束成可依赖主路径？ | 自动生产发布、无限权限自治 |
 
 ### 3.1 `0.4.1` 的验收边界

@@ -3,10 +3,10 @@
 # dsh-qa · QA Workbench
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.8.2-informational)]()
+[![Version](https://img.shields.io/badge/version-0.8.3-informational)]()
 [![NPM total downloads](https://img.shields.io/npm/dt/dsh-qa?label=NPM%20total%20downloads&logo=npm)](https://www.npmjs.com/package/dsh-qa)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)]()
-[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
+[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%207%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
 
 <p align="center">
   <img src="./assets/dsh-qa-github-social-preview.jpg" alt="dsh-qa: local QA workbench for DeepSeek Harness" width="960">
@@ -103,7 +103,7 @@ Create a test project or iteration, add requirements, acceptance criteria, and a
 - Live kanban updates support multiple windows on the same machine. Project data is not synchronized with a team.
 - A quality task can capture supported local Git diff snapshots. dsh-qa does not monitor remote repository changes or pull code.
 - There is no WPS or ZenTao connector. DSH manages models, credentials, and permissions.
-- Verified on DeepSeek Harness `dsh-v0.4.0-rc.1`: qa Host Smoke passed 6 tests (2026-12-27), with unit/API and E2E tests passing (2026-12-27). The current development build removes the workflow/Ralph preset rows retired in Harness 0.3.0-rc.3, fixing old QA session resume failures on Harness 0.4.0-rc.1; dsh-qa 0.8.2 fixes QA Skills website catalog parsing after the website changed its card class; 0.8.1 uses `models/catalog`, fixing the model-catalog 404 that affected 0.8.0 after Harness 0.3.0-rc.1 retired `session/modelCatalog`.
+- On 2026-12-27, all 7 isolated host tests passed on DeepSeek Harness `dsh-v0.4.0-rc.1`. dsh-qa 0.8.3 restores existing `qa` sessions and their message history, and adds a test plan workspace, manual execution, and scoped regression runs.
 - The former `quality-control` preset is merged into the unified `qa` preset: existing `quality-control` sessions need a new session; if you previously installed the standalone `dsh-qa-quality-control` bundle or `preset/quality-control`, remove or disable it from the profile and set the profile default preset back to `qa`.
 - dsh-qa passed testing with DeepSeek Harness `v0.2.3-alpha.2` (verified on 2026-12-03).
 - The dsh-qa plugin integration was manually verified with DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) on 2026-11-06.
