@@ -24,7 +24,7 @@ DSH Web / Desktop
 | `server/index.js` | 启动恢复、静态/API 服务、清理 worker；可由测试注入 Host 适配器 | 不自动执行外部 Provider |
 | `server/routes.js` + `server/quality/http-routes.js` | 真实 HTTP 路由、SSE、静态文件和响应封装 | 不承担审计身份认证 |
 | `public/` | 原生 HTML/CSS/ESM 前端，展示首页、项目详情、执行、证据与门禁 | 无生产构建步骤 |
-| `preset/` | QA 与 quality-control 的 DSH 配置、工具声明和安装边界 | Preset 文件不证明特定宿主或 Provider 已通过验收 |
+| `preset/` | 统一 `qa` preset 的 DSH 配置、工具声明和安装边界（已合并原 quality-control 质控协议） | Preset 文件不证明特定宿主或 Provider 已通过验收 |
 
 DSH 管理对话、模型、凭据、Skills、Commands 与权限；dsh-qa 把每个项目的 `workspacePath` 作为会话 cwd，并绑定到 `qa` 测试模式。插件重启不会重建 DSH 会话。
 

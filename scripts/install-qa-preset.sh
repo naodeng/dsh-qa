@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install the dsh-qa profile bundle that declares the `qa` and
-# `quality-control` agent presets.
+# Install the dsh-qa profile bundle that declares the unified `qa` agent
+# preset (software testing plus end-to-end quality-control protocols).
 # Harness 0.1.7+ owns preset declarations in profile bundles; this script
 # installs the current checkout as a link so the bundle is reconciled by DSH.
 #
@@ -76,4 +76,4 @@ fi
 "$DSH_BIN" plugin --profile "$PROFILE" add "$BUNDLE_SPEC"
 echo "✔ 已将 dsh-qa bundle 安装到 profile：${PROFILE}"
 
-echo "完成。Harness 将从当前 profile 的声明中提供 id=qa（测试模式）和 id=quality-control（研发质量控制模式）。"
+echo "完成。Harness 将从当前 profile 的声明中提供 id=qa（测试模式，含研发全流程质量控制协议）。"

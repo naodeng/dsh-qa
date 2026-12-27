@@ -9,6 +9,7 @@ const supportedHostVersions = new Set([
   'dsh-v0.1.7-rc.2',
   'dsh-v0.2.0-rc.2',
   'dsh-v0.3.0-rc.1',
+  'dsh-v0.4.0-rc.1',
 ]);
 const expectedHostVersions = [...supportedHostVersions].join(' or ');
 

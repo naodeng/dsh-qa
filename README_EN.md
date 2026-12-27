@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/badge/version-0.8.2-informational)]()
 [![NPM total downloads](https://img.shields.io/npm/dt/dsh-qa?label=NPM%20total%20downloads&logo=npm)](https://www.npmjs.com/package/dsh-qa)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)]()
-[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1)
+[![DSH qa Host Smoke](https://img.shields.io/badge/DSH-qa%20Host%20Smoke%206%20passed-0A7EA4)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1)
 
 <p align="center">
   <img src="./assets/dsh-qa-github-social-preview.jpg" alt="dsh-qa: local QA workbench for DeepSeek Harness" width="960">
@@ -55,7 +55,7 @@ flowchart LR
 | --- | --- |
 | Projects and plans | Manage test projects or iterations, with progress shown on the dashboard, kanban, and calendar |
 | Test materials | Maintain requirements, cases, defects, milestones, knowledge, and reports |
-| DSH collaboration | Each project uses its own DSH session and automatically enters qa Test Mode; the plugin bundle also includes quality-control |
+| DSH collaboration | Each project uses its own DSH session and automatically enters qa Test Mode; the preset also carries the end-to-end quality-control protocol |
 | Execution and evidence | Manage quality tasks and profiles, run supported Host jobs, archive evidence, and work through failures and regression |
 | Delivery review | Calculate PASS / WARN / BLOCK from run provenance, evidence, test results, and risks; owners review actionable items |
 
@@ -78,7 +78,7 @@ npx --yes @deepseek-ai/dsh plugin --profile web add dsh-qa
 npx --yes @deepseek-ai/dsh web
 ~~~
 
-After restarting DSH Web, open **QA Workbench** from the sidebar. The main bundle includes both the qa and quality-control presets. For a Harness source checkout or the official macOS client, follow the corresponding steps in the [English user guide](./docs/quality-workbench/user-guide-en.md).
+After restarting DSH Web, open **QA Workbench** from the sidebar. The main bundle provides the unified `qa` preset (Test Mode with the end-to-end quality-control protocol). For a Harness source checkout or the official macOS client, follow the corresponding steps in the [English user guide](./docs/quality-workbench/user-guide-en.md).
 
 ### Run standalone
 
@@ -103,10 +103,11 @@ Create a test project or iteration, add requirements, acceptance criteria, and a
 - Live kanban updates support multiple windows on the same machine. Project data is not synchronized with a team.
 - A quality task can capture supported local Git diff snapshots. dsh-qa does not monitor remote repository changes or pull code.
 - There is no WPS or ZenTao connector. DSH manages models, credentials, and permissions.
-- Verified on DeepSeek Harness `dsh-v0.3.0-rc.1`: qa Host Smoke passed 6 tests (2026-12-13), with 384 unit/API and 199 E2E tests passing (2026-12-25). dsh-qa 0.8.2 fixes QA Skills website catalog parsing after the website changed its card class; 0.8.1 uses `models/catalog`, fixing the model-catalog 404 that affected 0.8.0 after Harness 0.3.0-rc.1 retired `session/modelCatalog`.
+- Verified on DeepSeek Harness `dsh-v0.4.0-rc.1`: qa Host Smoke passed 6 tests (2026-12-27), with unit/API and E2E tests passing (2026-12-27). The current development build removes the workflow/Ralph preset rows retired in Harness 0.3.0-rc.3, fixing old QA session resume failures on Harness 0.4.0-rc.1; dsh-qa 0.8.2 fixes QA Skills website catalog parsing after the website changed its card class; 0.8.1 uses `models/catalog`, fixing the model-catalog 404 that affected 0.8.0 after Harness 0.3.0-rc.1 retired `session/modelCatalog`.
+- The former `quality-control` preset is merged into the unified `qa` preset: existing `quality-control` sessions need a new session; if you previously installed the standalone `dsh-qa-quality-control` bundle or `preset/quality-control`, remove or disable it from the profile and set the profile default preset back to `qa`.
 - dsh-qa passed testing with DeepSeek Harness `v0.2.3-alpha.2` (verified on 2026-12-03).
 - The dsh-qa plugin integration was manually verified with DeepSeek Harness Desktop [v0.2.2-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.1) on 2026-11-06.
-- Plugin loading, Test Mode (qa), and existing-session display were verified in the official macOS client running DeepSeek Harness v0.2.0-rc.2. The authenticated qa Host Smoke passed 6 tests on the same version. This does not establish independent host validation for the quality-control bundle.
+- Plugin loading, Test Mode (qa), and existing-session display were verified in the official macOS client running DeepSeek Harness v0.2.0-rc.2. The authenticated qa Host Smoke passed 6 tests on the same version.
 
 ## Development and verification
 

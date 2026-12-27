@@ -81,7 +81,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
   const THEME_VALUES = ['system', 'light', 'dark'];
   const DEFAULT_APP_INFO = {
     currentVersion: '0.8.2', latestVersion: '0.8.2', isOutdated: false,
-    dshVersion: 'dsh-v0.3.0-rc.1',
+    dshVersion: 'dsh-v0.4.0-rc.1',
     repositoryUrl: 'https://github.com/naodeng/dsh-qa',
     websiteZhUrl: 'https://inaodeng.com/zh-cn/dsh-qa/',
     websiteEnUrl: 'https://inaodeng.com/en/dsh-qa/',
@@ -1749,7 +1749,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     for (const entry of [...events].sort((a, b) => a.event.seq - b.event.seq)) {
       const event = entry.event;
       if (event.type === 'user/message') {
-        const message = event.data?.message;
+        // Harness v4 stores user messages directly in data. Older snapshots wrap them.
+        const message = event.data?.message ?? event.data;
         if (message?.source?.kind !== 'user') continue;
         const content = message.content;
         const text = contentText(content);
@@ -4132,6 +4133,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     // dynamic copy pass here so every newly opened modal follows the active language.
     applyStaticCopy();
     setTimeout(() => {
+      if (modal.contains(document.activeElement)) return;
       const first = $$('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])', modal).find((el) => el !== $('.modal-close', modal) && el.offsetParent !== null);
       (first || modal).focus();
     }, 0);
@@ -4382,7 +4384,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         closeModal(); toast(kind === 'iteration' ? L('迭代已创建', 'Iteration created') : L('项目与文件夹已创建', 'Project and folder created'), 'ok'); await openProject(result.project.id);
       } catch (error) { toast(error.message, 'err'); }
     });
-    setTimeout(() => $('#nc-title', modal).focus(), 30);
+    $('#nc-title', modal).focus();
   }
   function openAssistantPolicy(p = state.activeProject) {
     if (!p) return;
@@ -4449,7 +4451,6 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         <div class="settings-section-head"><div><h4 id="settings-presets-title">${esc(t('settings.presets'))}</h4><p>${esc(t('settings.presetsTip'))}</p></div></div>
         <dl class="about-grid preset-grid">
           <div class="about-item" id="st-qa-preset"><dt>${esc(t('settings.qaPreset'))}</dt><dd><code>qa</code><span class="about-status">${esc(presetStatus)}</span></dd><p class="field-note">${esc(t('settings.qaPresetTip'))}</p></div>
-          <div class="about-item" id="st-quality-control"><dt>${esc(t('settings.qualityControlPreset'))}</dt><dd><code>quality-control</code><span class="about-status">${esc(presetStatus)}</span></dd><p class="field-note">${esc(t('settings.qualityControlPresetTip'))}</p></div>
         </dl>
       </section>
       <section class="settings-section about-section" aria-labelledby="settings-about-title">

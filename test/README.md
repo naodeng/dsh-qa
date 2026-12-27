@@ -39,13 +39,26 @@ QA_E2E_PORT=8913 npm run test:e2e
 npm test
 ```
 
-需要真实 Harness 宿主时，提供带认证的地址和固定版本：
+### 真实 Harness 宿主
+
+使用独立的临时 Web profile。测试会创建会话、排队提示词并绑定临时项目，请勿使用个人 Desktop 或日常 Web profile。完整回归需要 DSH 0.4.0-rc.1 和 `zstd` 命令。在仓库根目录启动宿主（可用 `DSH_BIN` 指定 CLI 路径）：
+
+```sh
+bash test/support/start-isolated-host.sh
+```
+
+脚本创建新的 `DSH_HOME` 和 `QA_DATA_DIR`，将合成的 v4 历史记录逐帧压缩写入会话目录，只额外安装当前仓库的 bundle。另开终端，使用刚输出的完整认证地址，不要分享 token：
 
 ```sh
 DSH_WEB_URL='http://127.0.0.1:3080/?token=...' \
-DSH_HOST_VERSION='dsh-v0.3.0-rc.1' \
+DSH_HOST_VERSION='dsh-v0.4.0-rc.1' \
+DSH_QA_ISOLATED=1 \
 npm run test:host-smoke
 ```
+
+确认恢复用例通过，覆盖 `session/resumeQueue`、原会话 ID 和 `qa` preset、历史消息快照及工作台展示。每次冷启动回归都重新运行脚本，避免复用内存中的会话。结束后按 Ctrl+C 停止宿主，可清理脚本输出的临时目录。
+
+其他宿主省略 `DSH_QA_ISOLATED`，按实际版本设置 `DSH_HOST_VERSION`。此时跳过依赖预置会话的用例，通用测试只要求存在 `qa`。只有上述隔离环境才检查目录中没有 `quality-control`，因为其他 bundle 也能注册同名 preset。常规 `npm test` 不启动真实宿主。
 
 ## 结果位置
 

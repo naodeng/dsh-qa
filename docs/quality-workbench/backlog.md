@@ -158,7 +158,7 @@
 
 | Task · 名称 | 优先级 | 状态 | 前置 | 实施范围 | 验收与验证 |
 | --- | --- | --- | --- | --- | --- |
-| TASK-035 CI 与宿主矩阵 | P1 | OPEN | TASK-031、TASK-033 | 区分 Node 18 运行兼容、Node 20 CI、高版本、独立 Chromium、两种 bundle 与具体 Provider | 记录各环境版本、安装、启动、卸载、重连和执行证据，模拟与真机分列 |
+| TASK-035 CI 与宿主矩阵 | P1 | OPEN | TASK-031、TASK-033 | 区分 Node 18 运行兼容、Node 20 CI、高版本、独立 Chromium、统一 `qa` bundle 与具体 Provider | 记录各环境版本、安装、启动、卸载、重连和执行证据，模拟与真机分列 |
 | TASK-036 双语发布文档 | P1 | OPEN | GOV-015、TASK-021、TASK-034、TASK-035、AI-007 | 同步 README、指南、API、架构、版本地图与变更记录，说明自报标签与身份验证的区别和未支持项 | 链接及打包检查通过，中英文状态与实际发布候选一致，不提前更新发布事实 |
 | AI-001 AgentRun 状态机 | P1 | OPEN | TASK-025 | server/agent/runtime.js 定义运行、等待、完成、失败、终止及迁移 | agent-runtime 验证非法转换、终态不可再执行、重复停止和旧项目读取 |
 | AI-002 动作白名单 | P1 | OPEN | AI-001、TASK-022 | server/agent/actions.js 仅调用已授权领域操作，核对项目、任务、版本和引用 | agent-actions 验证未知动作被拒，合法操作复用领域约束，不直写 Store 或任意执行命令 |

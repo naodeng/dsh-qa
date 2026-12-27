@@ -58,7 +58,7 @@ npx --yes @deepseek-ai/dsh plugin --profile web update dsh-qa
 npx --yes @deepseek-ai/dsh web
 ```
 
-After restarting DSH, open **QA Workbench** from the sidebar. The main plugin bundle includes both the `qa` (Test Mode) and `quality-control` (R&D quality control) presets.
+After restarting DSH, open **QA Workbench** from the sidebar. The main plugin bundle provides one unified `qa` preset (Test Mode) covering software testing and the end-to-end quality-control protocol; the former `quality-control` preset has been merged into `qa` and removed, so existing `quality-control` sessions need a new session. If you previously installed the standalone `dsh-qa-quality-control` bundle or `preset/quality-control`, remove or disable it from the profile and set the profile default preset back to `qa`.
 
 ### 3.2 DSH Web: Start from the Harness Source Repository
 

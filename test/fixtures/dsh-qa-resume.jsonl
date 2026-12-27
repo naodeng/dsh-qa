@@ -1,0 +1,5 @@
+{"type":"session","version":4,"id":"session-c2a71dc8-9466-41e9-a5f2-7e6718648fb2","createdAt":1797000000000,"cwd":"/tmp","isSeeded":false,"delegationDepth":0,"agentPreset":"qa"}
+{"type":"session/title","seq":0,"time":1797000000001,"data":{"title":"DSH QA pre-upgrade fixture","messageSeqs":[],"source":{"kind":"user"}}}
+{"type":"turn/start","seq":1,"time":1797000000002,"data":{"turn":1}}
+{"type":"user/message","seq":2,"surfaceOp":"append","time":1797000000003,"data":{"role":"user","id":"32b339fa-09e5-4e97-a756-61f928250b24","source":{"kind":"user","rpcId":"qa-history-fixture","clientTimeZone":"UTC"},"content":[{"type":"text","text":"QA history before upgrade"}]}}
+{"type":"turn/end","seq":3,"time":1797000000004,"data":{"turn":1,"reason":{"kind":"aborted","reason":{"kind":"user"}}}}

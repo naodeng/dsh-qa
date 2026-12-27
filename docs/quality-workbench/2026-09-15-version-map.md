@@ -132,7 +132,7 @@ Post-1.0：Quality Obligation、Evidence Graph、Adapter、Policy、Multi-Agent�
 #### M5 · 1.0 候选决策
 
 - 对照 [1.0 实施计划](https://github.com/naodeng/dsh-qa/blob/8413638516ec687fc4d3c27a5a6bbb51d8d02032/docs/superpowers/plans/2026-09-15-workbench-1.0.0.md) 验证受限动作、审批、预算、超时、终止、脱敏与恢复。无证据不得输出正式 PASS，无可信确认途径不得自行批准。
-- 验证首次使用、旧数据迁移、独立降级和双语完整流程。分别记录固定版本 qa、quality-control、实际 Provider 和模拟结果；必验项无证据时给出 NO-GO，其他限制明确写入支持范围。
+- 验证首次使用、旧数据迁移、独立降级和双语完整流程。分别记录固定版本 qa、实际 Provider 和模拟结果；必验项无证据时给出 NO-GO，其他限制明确写入支持范围。
 - 由 AI-008 汇总发布决定。正式发布另行授权，分别核实 npm、Tag、GitHub Release、CI 和远端 SHA。长期能力只进入 [P3 候选](./backlog.md#later)。
 
 ## 3. 版本边界

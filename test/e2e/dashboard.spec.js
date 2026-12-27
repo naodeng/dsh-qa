@@ -5,7 +5,7 @@ const releaseFixture = {
   currentVersion: '0.5.3',
   latestVersion: '0.5.4',
   isOutdated: true,
-  dshVersion: 'dsh-v0.3.0-rc.1',
+  dshVersion: 'dsh-v0.4.0-rc.1',
   repositoryUrl: 'https://github.com/naodeng/dsh-qa',
   websiteZhUrl: 'https://inaodeng.com/zh-cn/dsh-qa/',
   websiteEnUrl: 'https://inaodeng.com/en/dsh-qa/',
@@ -208,16 +208,17 @@ test.describe('首页', () => {
     await page.locator('#st-close').click();
   });
 
-  test('设置页显示 quality-control 随主 bundle 安装', async ({ page }) => {
+  test('设置页只显示统一 qa preset 并随主 bundle 安装', async ({ page }) => {
     await page.goto('/');
     await page.locator('#btn-settings').click();
-    await expect(page.locator('#st-quality-control')).toBeVisible();
-    await expect(page.locator('#st-quality-control')).toContainText('研发质量控制模式');
-    await expect(page.locator('#st-quality-control .about-status')).toContainText('插件模式可用');
+    await expect(page.locator('#st-qa-preset')).toBeVisible();
+    await expect(page.locator('#st-qa-preset')).toContainText('测试模式');
+    await expect(page.locator('#st-qa-preset .about-status')).toContainText('插件模式可用');
+    await expect(page.locator('#st-quality-control')).toHaveCount(0);
     await expect(page.locator('#st-qc-install')).toHaveCount(0);
   });
 
-  test('嵌入 DSH 时设置页同样显示已安装 quality-control', async ({ page }) => {
+  test('嵌入 DSH 时设置页同样显示已安装 qa preset', async ({ page }) => {
     const embeddedPrefix = '/api/dsh-qa/workbench';
     await page.route('**/*', async (route) => {
       const requestUrl = new URL(route.request().url());
@@ -230,7 +231,8 @@ test.describe('首页', () => {
     });
     await page.goto(`${embeddedPrefix}/`);
     await page.locator('#btn-settings').click();
-    await expect(page.locator('#st-quality-control .about-status')).toContainText('已安装');
+    await expect(page.locator('#st-qa-preset .about-status')).toContainText('已安装');
+    await expect(page.locator('#st-quality-control')).toHaveCount(0);
     await expect(page.locator('#st-qc-install')).toHaveCount(0);
   });
 
@@ -270,7 +272,7 @@ test.describe('首页', () => {
 
     await page.locator('#btn-settings').click();
     await expect(page.locator('#settings-modal')).toContainText('关于');
-    await expect(page.locator('#settings-modal')).toContainText('dsh-v0.3.0-rc.1');
+    await expect(page.locator('#settings-modal')).toContainText('dsh-v0.4.0-rc.1');
     await expect(page.locator('#settings-modal a[href="https://github.com/naodeng/dsh-qa"]')).toBeVisible();
     await expect(page.locator('#settings-modal a[href="https://inaodeng.com/zh-cn/dsh-qa/"]')).toHaveText('https://inaodeng.com/zh-cn/dsh-qa/');
 

@@ -400,6 +400,18 @@ test('keeps drafts when a command handler returns an error', async ({ page }) =>
   await expect(frame.locator('.msg-wrap.user')).toHaveCount(0);
 });
 
+test('renders persisted v4 user messages and filters non-user sources', async ({ page }) => {
+  const { frame } = await createEmbeddedFixture(page, {
+    initialRecords: [
+      { event: { seq: 0, type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '升级前的需求' }] } } },
+      { event: { seq: 1, type: 'user/message', data: { source: { kind: 'system' }, content: [{ type: 'text', text: '内部上下文' }] } } },
+    ],
+  });
+  await expect(frame.locator('.msg-wrap.user')).toHaveCount(1);
+  await expect(frame.locator('.msg-wrap.user')).toContainText('升级前的需求');
+  await expect(frame.locator('#chat-msgs')).not.toContainText('内部上下文');
+});
+
 test('shows a recovery card when the bound DSH session is missing without losing history or drafts', async ({ page }) => {
   const fixture = await createEmbeddedFixture(page, {
     sessionListMode: 'missing',
