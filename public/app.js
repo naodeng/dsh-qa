@@ -1749,7 +1749,8 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     for (const entry of [...events].sort((a, b) => a.event.seq - b.event.seq)) {
       const event = entry.event;
       if (event.type === 'user/message') {
-        const message = event.data?.message;
+        // Harness v4 stores user messages directly in data. Older snapshots wrap them.
+        const message = event.data?.message ?? event.data;
         if (message?.source?.kind !== 'user') continue;
         const content = message.content;
         const text = contentText(content);
@@ -4132,6 +4133,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
     // dynamic copy pass here so every newly opened modal follows the active language.
     applyStaticCopy();
     setTimeout(() => {
+      if (modal.contains(document.activeElement)) return;
       const first = $$('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])', modal).find((el) => el !== $('.modal-close', modal) && el.offsetParent !== null);
       (first || modal).focus();
     }, 0);
@@ -4382,7 +4384,7 @@ import { summarizeRequirementCoverage } from './project-detail-model.js';
         closeModal(); toast(kind === 'iteration' ? L('迭代已创建', 'Iteration created') : L('项目与文件夹已创建', 'Project and folder created'), 'ok'); await openProject(result.project.id);
       } catch (error) { toast(error.message, 'err'); }
     });
-    setTimeout(() => $('#nc-title', modal).focus(), 30);
+    $('#nc-title', modal).focus();
   }
   function openAssistantPolicy(p = state.activeProject) {
     if (!p) return;

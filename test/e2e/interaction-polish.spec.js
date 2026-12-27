@@ -143,10 +143,17 @@ test('create modal follows the active language', async ({ page }) => {
   await page.locator('#btn-settings').click();
   await page.locator('[data-settings-lang="en"]').click();
   await page.locator('#st-close').click();
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
   await page.locator('#btn-topbar-new').click();
+  await expect(page.locator('#nc-title')).toBeFocused();
   await expect(page.locator('#new-project-modal')).toContainText('New test project');
   await expect(page.locator('#nc-title-label')).toHaveText('Project name *');
   await page.locator('[data-create-kind="project"]').focus();
+  // Let any pending modal autofocus run before the user's next keystroke.
+  await page.clock.fastForward(100);
+  await expect(page.locator('[data-create-kind="project"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-create-kind="iteration"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#nc-title-label')).toHaveText('Iteration name *');

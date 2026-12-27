@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { getDshSessionPreset } from '../../public/dsh-rpc-contract.js';
 import { authenticateHostPage, dismissHarnessOnboarding, parseHostLaunchUrl } from '../support/dsh-host-auth.js';
 
 const hostVersion = process.env.DSH_HOST_VERSION;
@@ -8,6 +10,35 @@ const WORKBENCH_IFRAME = 'iframe[src*="/api/dsh-qa/workbench"]';
 let sessionId = '';
 let promptQueued = false;
 let linkedProjectId = '';
+
+test('resumes a persisted QA session and preserves pre-upgrade history', async ({ page }) => {
+  test.skip(process.env.DSH_QA_ISOLATED !== '1', 'Requires the disposable profile in test/README.md');
+  test.skip(hostVersion !== 'dsh-v0.4.0-rc.1', 'The v4 fixture targets Harness 0.4.0-rc.1');
+  await authenticateHostPage(page, launchUrl);
+  const fixture = readFileSync(new URL('../fixtures/dsh-qa-resume.jsonl', import.meta.url), 'utf8');
+  const { id } = JSON.parse(fixture.split('\n')[0]);
+  const resumed = await rpc(page, 'session/resumeQueue', { request: { sessionId: id } });
+  expect(resumed.accepted).toBe(true);
+  const sessions = await rpc(page, 'session/list', { _request: {} });
+  const persisted = sessions.items.find((item) => item.sessionId === id);
+  expect(persisted, 'The restored session must still be listed under its original ID').toBeDefined();
+  expect(getDshSessionPreset(persisted)).toBe('qa');
+
+  const linked = await createLinkedWorkbenchProject(page, id);
+  try {
+    const frame = await bindEmbeddedProject(page, linked.title);
+    const snapshot = await followSnapshot(page, id);
+    const message = snapshot.records.find(({ event }) => event.type === 'user/message' && event.seq === 2);
+    expect(message?.event.data.content).toEqual([{ type: 'text', text: 'QA history before upgrade' }]);
+    await expect(frame.locator('#chat-msgs')).toContainText('QA history before upgrade');
+  } finally {
+    await page.request.delete(`/api/dsh-qa/workbench/api/projects/${encodeURIComponent(linked.id)}`);
+  }
+
+  // Only this disposable profile has a known set of installed bundles.
+  const catalog = await rpc(page, 'agentPresets/list', {});
+  expect(catalog.presets.map((preset) => preset.id)).not.toContain('quality-control');
+});
 
 test.describe('DeepSeek Harness host compatibility', () => {
   test.describe.configure({ mode: 'serial' });
@@ -46,10 +77,6 @@ test.describe('DeepSeek Harness host compatibility', () => {
     const catalog = await rpc(page, 'agentPresets/list', {});
     const preset = (catalog.presets || []).find((item) => item.id === 'qa');
     expect(preset, 'Harness did not expose the qa preset').toBeTruthy();
-    expect(
-      (catalog.presets || []).some((item) => item.id === 'quality-control'),
-      'The removed quality-control preset should not be exposed',
-    ).toBe(false);
 
     const created = await rpc(page, 'session/create', { request: { agentPreset: preset.id } });
     expect(created.sessionId).toBeTruthy();
